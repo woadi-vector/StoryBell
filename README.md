@@ -8,7 +8,9 @@ This is a creative, comforting experience for families. It is not a monitoring, 
 
 Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
 
-> **Status (2026-12-01): planning only.** Requirements and design are drafted and awaiting the author's approval. No application code exists yet.
+> **Status (2026-12-02): Phase 1 done, Phase 2 started.** Requirements and design are approved. Phase 1 (mock ConversationRelay and the eval suite) is complete. The gate pipeline is under construction, so the mock eval suite reports 0 of 39 cases met (MOCK), as expected until Phase 2 finishes.
+>
+> Local setup: Python 3.12, `py -3.12 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Fast suites: `.venv\Scripts\python.exe tests\run_fast.py`. Reference clones are expected at `..\reference\` (read-only, git-ignored).
 
 ## Provenance
 
@@ -26,7 +28,7 @@ Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
 | `docs/KIRO-USAGE.md` | 2026-12-01 09:57:12 |
 
   - These times show when each copy was placed in this workspace, not when it was written. The preparation time comes from the author.
-  - Kiro has not edited the brief or the reuse map's public content, and has changed the steering files only once: on December 1, 2026, at the author's direction, the title line of `safety-invariants.md` was changed for the product name Storybell. Before that, all five files showed a modified time of 14:16:28 PT on December 1. That is before Kiro's first file in this workspace (`requirements.md`, created 14:24:20 PT). The likely cause is the OneDrive sync this folder is in, but that is unverified.
+  - Kiro has not edited the brief or the reuse map's public content, and has changed the steering files only once: on December 1, 2026, at the author's direction, the title line of `safety-invariants.md` was changed for the product name Storybell. Before that, all five files showed a modified time of 14:16:28 PT on December 1. That is before Kiro's first file in this workspace (`requirements.md`, created 14:24:20 PT). The likely cause is the OneDrive sync this folder was in at the time, but that is unverified. On December 2, 2026, the author moved the workspace out of OneDrive to `C:\Users\jason\dev\holiday-figure-chat-kiro`, and the read-only reference clones to `C:\Users\jason\dev\reference`. The file times in the table above are from before the move.
 - **Reuse map redacted.** `docs/REUSE-MAP.md` is committed with the private project's name and file paths replaced on December 1, 2026, at the author's direction. A dated note at its top says so, and the original is kept privately. The brief is committed unchanged.
 - **The architecture in the brief is superseded.** The brief proposes LiveKit and a separate speech-to-text adapter. The author moved the project to Twilio ConversationRelay on December 1, 2026. The brief is kept unchanged as a historical record, and `.kiro/specs/live-conversation/requirements.md` (draft 4) is the current statement.
 - **Planning in Kiro.** Requirements and design were drafted in Kiro IDE, in `.kiro/specs/live-conversation/`, with the author's answers and review decisions recorded in those files. What Kiro was used for, with evidence, is in `docs/KIRO-USAGE.md`.

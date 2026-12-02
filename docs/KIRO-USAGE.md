@@ -17,13 +17,13 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 
 - Task execution beyond Phase 1
 - Steering: `character-voice.md` (loads only for files under `characters/`; not yet applied)
-- Hook: `.kiro/hooks/fast-tests-on-save.json` (PostFileSave on `server/`, `characters/`, `evals/`; runs `tests/run_fast.py`). Created 2026-12-01 in task 1.9. Kiro loads hooks at session start, so it has not run yet. It moves to Used when `.kiro/hook-runs.log` shows a `trigger=hook` line.
+- Hook: `.kiro/hooks/fast-tests-on-save.json` (PostFileSave on `server/`, `characters/`, `evals/`; runs `tests/run_fast.py`). Created 2026-12-01 in task 1.9. It has not run yet: on 2026-12-02 a save of `server/twiml.py` made by Kiro's file-edit tool produced no `trigger=hook` line within 65 seconds (the edit was reverted). It moves to Used when `.kiro/hook-runs.log` shows a `trigger=hook` line.
 - Property-based tests: identifier detection on child phrasing (required by R5.6, not written yet)
 
 ## Provenance
 
 - The author prepared the brief (`HolidayFigureChat-Kiro-Start.md`), the steering files, `docs/REUSE-MAP.md`, and the first version of this ledger in Claude, not Kiro, after 9:00 AM PT on December 1, 2026, the opening of the Twilio Voice AI Hackathon period. The workspace copies were created between 09:56:34 and 09:57:12 PT that day (file system times). The preparation time itself comes from the author. Details are in `README.md` under Provenance.
-- Kiro has not edited the brief. Kiro changed one steering line, at the author's direction on 2026-12-01: the title of `safety-invariants.md` became "Storybell safety invariants". No other steering text changed. Kiro redacted `docs/REUSE-MAP.md` on 2026-12-01 at the author's direction (private repo names and paths replaced, dated note added). The unredacted original was first copied outside the repo, to `holiday-figure-chat-private/REUSE-MAP.original.md`, and the copy's hash was verified. Their modified time of 14:16:28 PT on December 1 is before Kiro's first file; the likely cause is OneDrive sync, but that is unverified.
+- Kiro has not edited the brief. Kiro changed one steering line, at the author's direction on 2026-12-01: the title of `safety-invariants.md` became "Storybell safety invariants". No other steering text changed. Kiro redacted `docs/REUSE-MAP.md` on 2026-12-01 at the author's direction (private repo names and paths replaced, dated note added). The unredacted original was first copied outside the repo, to `holiday-figure-chat-private/REUSE-MAP.original.md`, and the copy's hash was verified. Their modified time of 14:16:28 PT on December 1 is before Kiro's first file; the likely cause is OneDrive sync, but that is unverified. The workspace has since moved out of OneDrive (see the 2026-12-02 change-log entry), so those file times are from before the move.
 
 ## Attribution
 
@@ -68,3 +68,4 @@ Only features the repo can prove were used. Planned items stay under Candidates.
   - eval harness;
   - 41 eval cases (39 run, 2 private);
   - the fast runner and the save hook. The hook file was created through Kiro's hook tool and is not yet run, so it is still a Candidate.
+- 2026-12-02: author decision: the workspace moved out of OneDrive to `C:\Users\jason\dev\holiday-figure-chat-kiro`, and the reference clones to `C:\Users\jason\dev\reference`. Kiro deleted the old `.venv` (its `pyvenv.cfg` still pointed at the OneDrive path) and recreated it with Python 3.12.10 from `requirements.txt`. The first install attempt was cut short, so the first line in `.kiro/hook-runs.log` is a FAIL from an empty environment; it is kept as is. After the install, the fast suite matched the Phase 1 results: pytest 64 passed, offline proofs 18/18, mock evals not met (0/39 MOCK, 2 skipped), which is expected until Phase 2. The README now records the move and the setup commands. The save hook did not fire on a Kiro-tool save, so it stays a Candidate. Hook-test edit reverted.
