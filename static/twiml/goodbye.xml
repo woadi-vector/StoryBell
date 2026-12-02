@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Source text of the Twilio TwiML Bin used as the TwiML App's Voice Fallback URL (R10.9).
+     Task 3.8 replaces the placeholder URL with the public Twilio Asset URL of the goodbye clip.
+     Fixed text only: no variables, no child data. -->
+<Response>
+  <Play>https://placeholder.invalid/clips/santa/v1/goodbye.mp3</Play>
+  <Hangup/>
+</Response>

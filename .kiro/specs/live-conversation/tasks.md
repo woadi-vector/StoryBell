@@ -97,7 +97,7 @@ Rules for every task:
   - `server/tokens.py` has a private `_mint` (after `deadline/worker/tokens.py`) and `mint_voice_token(identity)`, which takes no grant arguments, with outgoing calls to the TwiML App only, incoming disabled, and a short TTL.
   - A JWT decode test checks the grant, the TTL, and the identity shape.
   - _Requirements: R1.1, R1.4, R1.6, R1.9_
-- [ ] **2.2 TwiML builders and the allowlist.**
+- [x] **2.2 TwiML builders and the allowlist.**
   - `server/twiml.py` has three builders: `connect_relay`, `goodbye`, and `goodbye_and_hangup`.
   - Add `static/twiml/goodbye.xml`, the source text for the TwiML Bin.
   - An allowlist test parses all outputs and the Bin text.

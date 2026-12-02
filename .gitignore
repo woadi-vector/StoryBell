@@ -27,3 +27,7 @@ __pycache__/
 # Node / Next.js
 node_modules/
 .next/
+
+# Local-only: workspace files hold absolute local paths; the hook log is runtime output
+*.code-workspace
+.kiro/hook-runs.log
