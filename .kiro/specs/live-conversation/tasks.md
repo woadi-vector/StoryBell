@@ -92,7 +92,7 @@ Rules for every task:
 
 ## Phase 2: The gate pipeline
 
-- [ ] **2.1 Session records and Voice tokens.**
+- [x] **2.1 Session records and Voice tokens.**
   - `server/sessions.py` (SQLite WAL) holds the states `issued`, `connecting`, `active`, and `ended`, with atomic transitions.
   - `server/tokens.py` has a private `_mint` (after `deadline/worker/tokens.py`) and `mint_voice_token(identity)`, which takes no grant arguments, with outgoing calls to the TwiML App only, incoming disabled, and a short TTL.
   - A JWT decode test checks the grant, the TTL, and the identity shape.
