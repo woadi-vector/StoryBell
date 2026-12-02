@@ -1,5 +1,5 @@
 [project]
-name = "holiday-figure-chat"
+name = "storybell"
 version = "0.1.0"
 description = "A child talks with Santa over Twilio ConversationRelay, with safety gates on every word in and out."
 requires-python = ">=3.12,<3.13"

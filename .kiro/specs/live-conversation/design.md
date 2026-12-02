@@ -5,6 +5,17 @@ Implements: `requirements.md` draft 5.
 Reference code: read-only clones outside this repo at `../reference/`. The public repositories deadline (`8531c3c`), abra (`5fbb4d6`), and dailies (`7445570`) are cited by path. A fourth reference is described only as "the author's private assistant project", with no name, paths, or file names (R20.6). Patterns are adapted and the code here is new. No files are copied, and nothing in `reference/` is edited or committed.
 Facts checked on 2026-12-01 from official pages (Sources, at the end). Prices and terms change. Re-check them before any billable run.
 
+## Positioning (author decision, 2026-12-01)
+
+The product is named **Storybell**. "Holiday Figure Chat" was the working title. Task 7 (the README intro, the Devpost description, and the demo video script) uses this positioning:
+
+- **Lead with trust, not the avatar.**
+- Storybell stores no audio and no transcripts.
+- Santa never judges naughty or nice and is never a discipline tool.
+- Folkloric figures only; no owned characters.
+- Storybell gently notices when a child says something a grown-up should hear. It is not a monitoring, diagnostic, or reporting product, and the copy must never suggest it is.
+- The avatar is stylized and storybook-like, not realistic.
+
 ## 1. Facts this design depends on (verified 2026-12-01)
 
 | Fact | Source | Consequence here |

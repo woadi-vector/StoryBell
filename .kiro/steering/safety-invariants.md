@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# Holiday Figure Chat safety invariants
+# Storybell safety invariants
 
 Hard constraints. If a task conflicts with one, stop and ask instead of working around it.
 

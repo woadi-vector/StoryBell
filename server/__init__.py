@@ -1,1 +1,1 @@
-"""Holiday Figure Chat server package."""
+"""Storybell server package."""
