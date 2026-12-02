@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Storybell fast tests on save",
+      "trigger": "PostFileSave",
+      "description": "When a file under server/, characters/, or evals/ is saved, run the local-only fast suites: pytest, the offline checker proofs, and the mock eval suite. No external or billable calls: provider credentials are stripped and temp data dirs are used. Each run appends a path-only evidence line to .kiro/hook-runs.log (task 1.9).",
+      "matcher": "(^|[\\\\/])(server|characters|evals)[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": ".venv\\Scripts\\python.exe tests\\run_fast.py --from-hook",
+        "timeout": 300
+      }
+    }
+  ]
+}

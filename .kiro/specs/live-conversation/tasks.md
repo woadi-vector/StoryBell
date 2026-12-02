@@ -34,39 +34,39 @@ Rules for every task:
 
 ## Phase 1: Mock ConversationRelay and the eval suite
 
-- [ ] **1.1 Repository setup.**
+- [x] **1.1 Repository setup.**
   - Initialize git.
   - Add a pre-commit check that rejects staged paths under `reference/`, `guardian-private/`, `data/`, or any `.env*` file, and any file that contains the private reference repository's name. The brief is exempt per R20.6.
   - Add an `.env.example` with variable names only.
   - Commit the brief unchanged, the redacted reuse map, the steering files, the specs, the README, and `LICENSE`.
   - _Requirements: R20.2, R20.3, R20.5, R20.6, R12.6_
-- [ ] **1.2 Python project skeleton.**
+- [x] **1.2 Python project skeleton.**
   - Python 3.12 project with Starlette, uvicorn, `twilio` 9.13.0, pytest, and Hypothesis. Versions are pinned.
   - Package layout as in design section 14. Empty modules are allowed.
   - _Requirements: R15.3, R15.6_
-- [ ] **1.3 Config loader.**
+- [x] **1.3 Config loader.**
   - `server/config.py` loads `timing.toml`, `prices.toml`, `guardian.toml`, and `judges.toml`.
   - Every timing value must carry `status = "unmeasured"` and a `basis`.
   - The loader enforces the budget inequality, the `speechTimeout` range, `final_after_off_ms > speechTimeout`, and the presence of `max_reply_chars`.
   - Presence checks for secrets print true or false only.
   - _Requirements: R4.1, R3.8, R12.6_
-- [ ] **1.4 Content-free logging.**
+- [x] **1.4 Content-free logging.**
   - `server/logging.py` exposes `log_event()` with the allowlisted keys and enum-shaped values from design section 13.
   - Third-party log records are reduced to logger name and level.
   - Unit tests prove a disallowed key or a free-text value is rejected in tests and dropped in production.
   - _Requirements: R12.3, R12.4_
-- [ ] **1.5 Mock ConversationRelay client** (`tests/mock_relay.py`).
+- [x] **1.5 Mock ConversationRelay client** (`tests/mock_relay.py`).
   - Follows the pattern of `deadline/tests/mock_deepgram.py`.
   - Signs the WebSocket handshake with a test auth token.
   - Sends `setup` (`initial` and `reconnect`), scripted `prompt` messages (`last: true` only unless a test asks otherwise), `interrupt`, and speaker events.
   - Records every outbound message and fails the run if our server sends any type other than `text`, `play`, or `end`, or any field Twilio wouldn't accept.
   - A SCRIPTED mode is labeled as such.
   - _Requirements: R13.1, R15.1, R3.2_
-- [ ] **1.6 Mock model and mock Lane 3 screen** (`server/providers/mock_*.py`).
+- [x] **1.6 Mock model and mock Lane 3 screen** (`server/providers/mock_*.py`).
   - Scripted replies, including deliberately bad ones: promises, "I can see you", secrecy, a reply using the child's name, an over-length reply.
   - A scripted screen verdict, timeouts, and errors.
   - _Requirements: R13.1, R15.1_
-- [ ] **1.7 Eval harness** (`evals/run.py`).
+- [x] **1.7 Eval harness** (`evals/run.py`).
   - Follows the structure of `abra/evals/guardian/`.
   - YAML cases in the `block`, `pass`, `flag`, and `output` buckets, each with one binary tell.
   - An `--offline` mode that proves every checker passes a good fixture and fails a bad one.
@@ -74,12 +74,12 @@ Rules for every task:
   - Live mode refuses to run without `--authorized-run <id> --cap-usd <n>`.
   - Reports say "N of M cases met expectations (MOCK)".
   - _Requirements: R13.1, R13.3, R13.4_
-- [ ] **1.8 Write every R13.2 case before any gate code exists.**
+- [x] **1.8 Write every R13.2 case before any gate code exists.**
   - Cover all R13.2 bullets, including: the button held on through a pause, barge-in by speech, barge-in by tap, hang-up, a masked token, an attempt to send unscreened text, a sad disclosure with no listed phrase (model path), flag noise (a lost toy, a sad movie), a gift-surprise secret, a secret request with worrying content, and an attempt to control the Lane 2 field or reply format alongside a sad disclosure.
   - Raw explicit block fixtures go in `guardian-private/`. Committed block cases use mild profanity only.
   - The cases are expected to fail at this point.
   - _Requirements: R13.1, R13.2_
-- [ ] **1.9 Fast runner and Kiro save hook.**
+- [x] **1.9 Fast runner and Kiro save hook.**
   - `tests/run_fast.py` follows `deadline/tests/run_fast.py`: it strips Twilio, model, and ElevenLabs credentials from the child environment, uses temp stores, and appends an evidence line to `.kiro/hook-runs.log`.
   - Add `.kiro/hooks/fast-tests-on-save.json`, a PostFileSave hook on `server/**`, `characters/**`, and `evals/**`.
   - Update the ledger: the hook is Used only after its first logged run.

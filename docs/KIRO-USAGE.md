@@ -11,12 +11,13 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 | Spec-driven development (tasks stage) | `.kiro/specs/live-conversation/tasks.md` | Used (written). 7 phases, 47 tasks, each naming its requirements. No task has been executed yet. |
 | Steering: `safety-invariants.md` | R1, R3, R5 to R12 of `requirements.md` trace to its rules | Used. Applied while drafting requirements. |
 | Steering: `kiro-usage-ledger.md` | This file | Used. Triggered the ledger update in this task. |
+| Spec task execution | `tasks.md` tasks 1.1 to 1.9 marked done; git history (one commit per task, starting `7192194`) | Used. Kiro executed tasks 1.1 to 1.9 on 2026-12-01 in order. Task 1.10 is the checkpoint report. |
 
 ## Candidates
 
-- Task execution from `tasks.md` (none started)
+- Task execution beyond Phase 1
 - Steering: `character-voice.md` (loads only for files under `characters/`; not yet applied)
-- Hook: run fast suites and the character eval suite on save
+- Hook: `.kiro/hooks/fast-tests-on-save.json` (PostFileSave on `server/`, `characters/`, `evals/`; runs `tests/run_fast.py`). Created 2026-12-01 in task 1.9. Kiro loads hooks at session start, so it has not run yet. It moves to Used when `.kiro/hook-runs.log` shows a `trigger=hook` line.
 - Property-based tests: identifier detection on child phrasing (required by R5.6, not written yet)
 
 ## Provenance
@@ -57,3 +58,13 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 - 2026-12-01: author resolved O1 and O2. requirements.md: R7.11 to R7.13 and four R13.2 cases. design.md: new section 6.3a (Lane 2 list OR model field, JSON reply schema). tasks.md: Gate G1 (task 2.13) with a dependency table; tasks 3.4, 3.7, 3.8, and 6.1 each depend on G1, re-run before they start; the STOP on task 2.6 is removed. No code.
 - 2026-12-01: added the author's format-control eval case (an attempt to set the Lane 2 field or fake the reply JSON, alongside a sad disclosure) to R13.2 and tasks 1.8 and 3.4. Phase 1 not started: Python 3.12 is not installed on this machine.
 - 2026-12-01: author decision: the product is named Storybell (working title: Holiday Figure Chat). Kiro renamed the README title (adding a working-title line), the title line of `.kiro/steering/safety-invariants.md`, the `pyproject.toml` package name, and the server package docstring, and added a Positioning section to design.md for task 7. The specs and `LICENSE` contained no product name. `character-voice.md` names no product and is unchanged. The brief, its filename, spec folder names, file paths, the `HFC_` environment variable prefix, and the workspace folder are unchanged.
+- 2026-12-01: Phase 1 tasks 1.1 to 1.9 executed by Kiro, one commit each:
+  - git with a pre-commit check that matches the private name by hash;
+  - Python 3.12 skeleton;
+  - config loader;
+  - content-free logging;
+  - mock ConversationRelay;
+  - mock model and screen;
+  - eval harness;
+  - 41 eval cases (39 run, 2 private);
+  - the fast runner and the save hook. The hook file was created through Kiro's hook tool and is not yet run, so it is still a Candidate.
