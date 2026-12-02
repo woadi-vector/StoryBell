@@ -159,7 +159,7 @@ Rules for every task:
   - ConversationRelay minutes are the primary counter, rounded up to whole minutes per session.
   - Voice SDK minutes, model use, and Guardian use are counted too.
   - Free units are reported as an offset.
-  - Caps: aggregate, and for each judge login separately (`twilio`, `kiroween`): window USD (15 and a proposed 10), session (5 minutes), 3 sessions per hour, 20 ConversationRelay minutes per day. Counters are keyed by session `kind`.
+  - Caps: aggregate, and for each judge login separately (`twilio`, `kiroween`): window USD (15 and 10), session (5 minutes), 3 sessions per hour, 20 ConversationRelay minutes per day. Counters are keyed by session `kind`.
   - Named authorized windows can never be reopened.
   - A 1 s watchdog ends active calls.
   - There is no reset API, and the tests use temp stores.
@@ -333,4 +333,6 @@ Rules for every task:
   - No secrets, no private floor list, and no private-repo paths outside the brief.
   - `LICENSE` names Jason Wold.
   - The ledger is current.
-  - _Requirements: R20.2, R20.5, R20.6, R20.9_
+  - For Kiroween: the repo is public on GitHub, the MIT license shows in the About section, `/.kiro` is at the root with nothing under it ignored, and the README provenance and reuse map disclose pre-existing code.
+  - The submission must be in before December 4, 2026 at 2:00 PM PT. There are no extensions.
+  - _Requirements: R20.2, R20.5, R20.6, R20.9, R20.10, R20.11_

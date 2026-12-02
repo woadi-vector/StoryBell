@@ -116,7 +116,7 @@ def test_two_judge_accounts_with_their_own_cutoffs_and_caps():
     j = cfg.load().judges
     assert set(j) == {"twilio", "kiroween"}
     assert j["twilio"]["access_until"].isoformat() == "2027-02-16T17:00:00-08:00"
-    assert j["kiroween"]["access_until"].isoformat() == "2027-01-29T17:00:00-08:00"
+    assert j["kiroween"]["access_until"].isoformat() == "2027-01-29T13:00:00-08:00"  # Judging Period end, 1:00 PM PT
     assert j["kiroween"]["access_until"] < j["twilio"]["access_until"]
     assert j["twilio"]["window_usd_cap"] == 15.0  # approved (Q18)
     assert j["kiroween"]["window_usd_cap"] > 0 and j["kiroween"]["window_usd_cap"] != j["twilio"]["window_usd_cap"]

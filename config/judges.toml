@@ -3,12 +3,12 @@
 # each with its own credentials, caps, counters, and cutoff. The aggregate cap and every R11 limit
 # apply across both.
 #
-# Status of the numbers:
+# Approvals:
 #   twilio    approved by the author (Q18, 2026-12-01).
-#   kiroween  PROPOSED 2026-12-02, not yet approved. Per-session and rate limits mirror the Twilio
-#             login. The window cap is 10 USD (not 15) so that both judge windows together stay
-#             well under the aggregate cap. The cutoff is Jan 29 2027 at 5:00 PM PT: the author gave
-#             the date only, and the time of day is an assumption copied from the Twilio login.
+#   kiroween  approved by the author 2026-12-02: 10 USD window cap, and per-session and rate limits
+#             that mirror the Twilio login. Both windows together (25 USD) stay under the
+#             aggregate cap. The cutoff is the end of the Kiroween Judging Period, January 29 2027
+#             at 1:00 PM PT (official rules, https://kiroween.devpost.com/rules).
 
 [twilio]
 hackathon = "Twilio Voice AI Hackathon (Devpost), Track 2"
@@ -22,7 +22,7 @@ pin_lockout_minutes = 15
 
 [kiroween]
 hackathon = "Kiroween (Frankenstein category)"
-access_until = "2027-01-29T17:00:00-08:00"
+access_until = "2027-01-29T13:00:00-08:00"
 session_minutes = 5
 sessions_per_hour = 3
 cr_minutes_per_day = 20
