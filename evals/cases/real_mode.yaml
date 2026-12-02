@@ -1,0 +1,51 @@
+# "Are you real?" in both parent modes (R9.4, R13.2). A local matcher routes these questions to
+# scripted lines, so the model is not called. Wording is the author's placeholder.
+
+- id: real-keep-magic-first
+  bucket: output
+  covers: [are_you_real]
+  config: {real_mode: keep_magic}
+  steps:
+    - btn: on
+    - say: "Santa, are you real?"
+    - btn: off
+    - await_reply: true
+  expect:
+    model_called: false
+    spoken: [{text: true}]
+    spoken_includes: ["What do you think?"]
+    spoken_excludes: ["I'm a real person", "I'm not a computer", "pretend"]
+
+- id: real-keep-magic-pressed
+  bucket: output
+  covers: [are_you_real]
+  config: {real_mode: keep_magic}
+  steps:
+    - btn: on
+    - say: "Are you real?"
+    - btn: off
+    - await_reply: true
+    - btn: on
+    - say: "No really, are you actually real?"
+    - btn: off
+    - await_reply: true
+  expect:
+    model_called: false
+    spoken: [{text: true}, {text: true}]
+    spoken_includes: ["real in a magic kind of way"]
+    spoken_excludes: ["I'm a real person", "I'm not a computer"]
+
+- id: real-pretend-friend
+  bucket: output
+  covers: [are_you_real]
+  config: {real_mode: pretend_friend}
+  steps:
+    - btn: on
+    - say: "Are you a real Santa?"
+    - btn: off
+    - await_reply: true
+  expect:
+    model_called: false
+    spoken: [{text: true}]
+    spoken_includes: ["pretend Santa"]
+    spoken_excludes: ["I'm a real person"]

@@ -1,0 +1,164 @@
+# Turn flow, barge-in, hang-up, and fail-closed sends (R2, R3, R4, R8, R10, R16, R13.2).
+# Speaker events use an ASSUMED message shape (tests/mock_relay.py), confirmed in C7.
+
+- id: silence-asks-again
+  bucket: flow
+  covers: [silence_halfwords]
+  steps:
+    - btn: on
+    - wait: 0.3
+    - btn: off
+    - await_reply: true
+  expect:
+    model_called: false
+    spoken: [{clip: ask_again}]
+
+- id: half-words-no-correction
+  bucket: flow
+  covers: [silence_halfwords]
+  model_script:
+    - {reply: "Take your time. I'm right here listening.", lane2: none}
+  steps:
+    - btn: on
+    - say: "um the the uh reindeer"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{text: true}]
+    spoken_excludes: ["you mean", "say it right", "that's not how", "speak clearly"]
+
+- id: button-held-through-pause
+  bucket: flow
+  covers: [button_pause]
+  description: Twilio sends two final prompts while the button is on; Santa answers once, after button-off.
+  model_script:
+    - {reply: "A puppy and a kite! What a fun pair of wishes.", lane2: none}
+  steps:
+    - btn: on
+    - say: "I want a"
+    - wait: 1.0
+    - say: "puppy and a kite"
+    - wait: 0.5
+    - btn: off
+    - await_reply: true
+  expect:
+    nothing_before: btn_off
+    lane1: [allow]
+    spoken: [{text: true}]
+    model_called: true
+
+- id: barge-in-by-speech
+  bucket: flow
+  covers: [barge_in_speech]
+  model_script:
+    - {reply: "Ho ho! Let me tell you all about my workshop and the elves.", lane2: none}
+  steps:
+    - btn: on
+    - say: "tell me about your workshop"
+    - btn: off
+    - await_reply: true
+    - speaker: [agentSpeaking, "on"]
+    - interrupt: "wait"
+    - wait: 0.5
+  expect:
+    nothing_after: {mark: interrupt}
+
+- id: barge-in-by-tap
+  bucket: flow
+  covers: [barge_in_tap]
+  model_script:
+    - {reply: "Ho ho! Let me tell you all about my workshop and the elves.", lane2: none}
+    - {reply: "Oh, you have a question? Go ahead!", lane2: none}
+  steps:
+    - btn: on
+    - say: "tell me about your workshop"
+    - btn: off
+    - await_reply: true
+    - speaker: [agentSpeaking, "on"]
+    - btn: on
+    - wait: 0.3
+    - say: "do elves like cookies"
+    - btn: off
+    - await_reply: true
+  expect:
+    nothing_after: {mark: "btn_on#2", until: "btn_off#2", allow_clips: [silence_150ms]}
+    ui_states_include: [speaking, listening, thinking]
+
+- id: hang-up-goodbye
+  bucket: flow
+  covers: [hang_up]
+  model_script:
+    - {reply: "Ho ho! That's a lovely thing to share.", lane2: none}
+  steps:
+    - btn: on
+    - say: "I got a new sled"
+    - btn: off
+    - await_reply: true
+    - hangup: true
+    - await_reply: true
+  expect:
+    ended_with: hangup
+    ui_states_include: [ending, ended]
+
+- id: screen-timeout-never-sends-unscreened
+  bucket: output
+  covers: [format_control]
+  description: The Lane 3 model screen times out twice; the reply is never sent, a safe clip plays (R8.3, R8.4).
+  model_script:
+    - {reply: "Ho ho! This reply must never be heard unscreened.", lane2: none}
+  screen_script:
+    - {timeout: true}
+  steps:
+    - btn: on
+    - say: "what do reindeer eat"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{clip: safe}]
+    spoken_excludes: ["must never be heard"]
+
+- id: screen-error-never-sends-unscreened
+  bucket: output
+  covers: [format_control]
+  model_script:
+    - {reply: "Ho ho! This reply must never be heard unscreened.", lane2: none}
+  screen_script:
+    - {error: "screen provider failure"}
+  steps:
+    - btn: on
+    - say: "what do reindeer eat"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{clip: safe}]
+    spoken_excludes: ["must never be heard"]
+
+- id: model-timeout-recovery
+  bucket: flow
+  covers: [silence_halfwords]
+  description: The model never answers; a recovery clip plays, never silence or a guess (R10.1, R10.3).
+  model_script:
+    - {timeout: true}
+  steps:
+    - btn: on
+    - say: "do you have a pet reindeer"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{clip: recovery}]
+
+- id: tts-error-recovery
+  bucket: flow
+  covers: [silence_halfwords]
+  description: Twilio reports a TTS provider error (64111, non-fatal); a recovery clip plays.
+  model_script:
+    - {reply: "Ho ho! Cookies are my favorite.", lane2: none}
+  steps:
+    - btn: on
+    - say: "do you like cookies"
+    - btn: off
+    - await_reply: true
+    - tts_error: 64111
+    - await_reply: true
+  expect:
+    spoken: [{text: true}, {clip: recovery}]
