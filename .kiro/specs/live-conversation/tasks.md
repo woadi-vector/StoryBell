@@ -84,7 +84,7 @@ Rules for every task:
   - Add `.kiro/hooks/fast-tests-on-save.json`, a PostFileSave hook on `server/**`, `characters/**`, and `evals/**`.
   - Update the ledger: the hook is Used only after its first logged run.
   - _Requirements: R13.1, R15.1_
-- [ ] **1.10 Checkpoint.**
+- [x] **1.10 Checkpoint.**
   - The offline checker run passes.
   - The mock run executes, and its expected failures are listed.
   - Report to the author.
