@@ -1,0 +1,34 @@
+# Prices used by the usage limiter (R11; design sections 10 and 11).
+# Local estimates from list prices, checked 2026-12-01. Providers enforce no hard cap; the
+# limiter is ours. A null usd means "not verified": the limiter refuses any live billable
+# call for that kind until the author sets a verified value.
+
+checked = "2026-12-01"
+
+[cr_minute]
+usd = 0.07
+unit = "minute, rounded up per session"
+source = "https://www.twilio.com/en-us/products/conversational-ai/pricing"
+note = "ConversationRelay 'starting at' price; voice minutes billed separately. 30 free minutes per billing period (author)."
+
+[voice_sdk_minute]
+usd = "unverified"
+unit = "minute"
+source = ""
+note = "Rate not verified on 2026-12-01. 75 free minutes per billing period (author). Set before task 6.1."
+
+[tts_char]
+usd = 0.0
+unit = "character"
+source = "https://www.twilio.com/docs/voice/conversationrelay/voice-configuration"
+note = "No separate ElevenLabs line item found; check C6 in task 6.1 and update if a charge appears."
+
+[model.claude-haiku-5-5]
+usd_per_mtok_in = 0.10
+usd_per_mtok_out = 0.50
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+
+[model.gpt-6-luna]
+usd_per_mtok_in = 0.10
+usd_per_mtok_out = 0.50
+source = "https://developers.openai.com/api/docs/pricing"

@@ -1,0 +1,10 @@
+# Judge access limits (R17; design sections 5 and 10). Limits only: the judge's username,
+# password, and PIN are never stored here (task 2.12 stores salted hashes in data/).
+
+access_until = "2027-02-16T17:00:00-08:00"
+session_minutes = 5
+sessions_per_hour = 3
+cr_minutes_per_day = 20
+window_usd_cap = 15.0
+pin_max_failures = 5
+pin_lockout_minutes = 15

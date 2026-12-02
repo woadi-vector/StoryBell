@@ -1,0 +1,26 @@
+# Guardian configuration (R6, R7; design sections 6.3 and 6.3a).
+
+[lane1]
+seed_file = "rules/lane1_seed.yaml"
+parent_file = "rules/lane1_parent.yaml"
+# The full floor list lives outside git in HFC_GUARDIAN_PRIVATE_DIR (task 5.4).
+private_floor_file = "lane1_floor.yaml"
+# SHA-256 of the private floor file. Set when the file is created (task 2.6). Empty means
+# "not set": mock runs use the seed file only, and the live server refuses to start.
+private_floor_sha256 = ""
+# R6.9: the harm list stays labeled "unreviewed" until someone who works with young
+# children has reviewed it.
+harm_review_status = "unreviewed"
+
+[lane2]
+signals_file = "rules/lane2_signals.yaml"
+# R7.12: exactly two parent-facing labels.
+categories = ["sadness_or_worry", "safety"]
+
+[lane2.labels]
+sadness_or_worry = "sadness or worry"
+safety = "safety"
+
+[notes]
+retention_days = 14
+template = "During today's chat, something came up that you may want to gently ask your child about."

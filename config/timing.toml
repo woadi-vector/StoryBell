@@ -1,0 +1,109 @@
+# Timing config (R4.1, R3.8; design section 7).
+# Every value carries status and basis. status is "unmeasured" until a value is measured on
+# licensed child-speech data (M2); a "measured" value must also name its measurement.
+# The loader (server/config.py) enforces:
+#   final_after_off_ms + model_ms + lane3_ms + first_audio_ms <= thinking_budget_ms
+#   cr.speechTimeout is "auto" or 600..5000 ms (Twilio's documented range)
+#   final_after_off_ms > cr.speechTimeout ("auto" counts as Twilio's default, 3000 ms)
+
+# --- ConversationRelay attributes (documented options) ---
+[cr.speechTimeout]
+value = 800
+status = "unmeasured"
+basis = "Near the 600 ms minimum, because the button provides patience; sets how long after button-off the last final arrives."
+
+[cr.interruptible]
+value = "speech"
+status = "unmeasured"
+basis = "Barge-in by speech, possible only while the button is on."
+
+[cr.interruptSensitivity]
+value = "high"
+status = "unmeasured"
+basis = "Twilio's default. Children speak quietly."
+
+[cr.reportInputDuringAgentSpeech]
+value = "speech"
+status = "unmeasured"
+basis = "So the words of a barge-in reach us. Checked in C7."
+
+[cr.echoPromptFiltering]
+value = true
+status = "unmeasured"
+basis = "Tablet speakers can leak Santa into the mic during barge-in."
+
+# --- Our timers ---
+[app.final_after_off_ms]
+value = 1500
+status = "unmeasured"
+basis = "speechTimeout plus 700 ms for transport."
+
+[app.max_turn_ms]
+value = 30000
+status = "unmeasured"
+basis = "A story-length turn; bounds the button being left on."
+
+[app.idle_timeout_ms]
+value = 90000
+status = "unmeasured"
+basis = "No Turn started; a child may wander off or need help with the button."
+
+[app.consecutive_recovery_limit]
+value = 3
+status = "unmeasured"
+basis = "Three 'say that again' lines in a row is the most that still feels like a conversation."
+
+[app.tts_down_ms]
+value = 8000
+status = "unmeasured"
+basis = "About two failed replies before ending cleanly."
+
+[app.thinking_budget_ms]
+value = 11500
+status = "unmeasured"
+basis = "The longest the thinking state lasts before Santa says something."
+
+[app.model_ms]
+value = 5000
+status = "unmeasured"
+basis = "Wait for a short reply from a small model."
+
+[app.lane3_ms]
+value = 2000
+status = "unmeasured"
+basis = "Wait for a one-word screening verdict."
+
+[app.first_audio_ms]
+value = 3000
+status = "unmeasured"
+basis = "Wait for Twilio TTS to start speaking."
+
+[app.goodbye_ms]
+value = 6000
+status = "unmeasured"
+basis = "Long enough for the goodbye clip to finish."
+
+[app.max_reply_chars]
+value = 160
+status = "unmeasured"
+basis = "About 10 seconds of speech, so a child never waits long even if tap-to-stop fails (DQ8)."
+
+[app.voice_token_ttl_s]
+value = 60
+status = "unmeasured"
+basis = "Enough to connect after /api/session returns."
+
+[app.session_issue_ttl_s]
+value = 120
+status = "unmeasured"
+basis = "Issue, then connect promptly."
+
+[app.ui_token_ttl_s]
+value = 120
+status = "unmeasured"
+basis = "Issue, then connect promptly."
+
+[app.pin_window_s]
+value = 300
+status = "unmeasured"
+basis = "A session can be started within five minutes of entering the PIN."
