@@ -1,0 +1,424 @@
+# Design: Live conversation with Santa (Milestone 1)
+
+Status: APPROVED by the author 2026-12-01 (draft 5, with the answers to Q23, Q24, DQ7 to DQ9, RV8, RV9, O1, and O2 applied). Tasks are in `tasks.md`.
+Implements: `requirements.md` draft 5.
+Reference code: read-only clones outside this repo at `../reference/`. The public repositories deadline (`8531c3c`), abra (`5fbb4d6`), and dailies (`7445570`) are cited by path. A fourth reference is described only as "the author's private assistant project", with no name, paths, or file names (R20.6). Patterns are adapted and the code here is new. No files are copied, and nothing in `reference/` is edited or committed.
+Facts checked on 2026-12-01 from official pages (Sources, at the end). Prices and terms change. Re-check them before any billable run.
+
+## 1. Facts this design depends on (verified 2026-12-01)
+
+| Fact | Source | Consequence here |
+|---|---|---|
+| `prompt` messages carry `voicePrompt` and `last`. Partial prompts arrive only if `partialPrompts="true"` (default `false`). | ConversationRelay websocket-messages; noun | Act only on `last: true` (R3.2). |
+| `interrupt` arrives when the caller's speech interrupts TTS. | websocket-messages | Barge-in by speech (R3.5). Only `durationUntilInterruptMs` is logged. |
+| Outbound messages are `text` (`token`, `last`, `interruptible`, `preemptible`), `play` (`source` URL, `loop`, `interruptible`, `preemptible`), and `end`. **`preemptible: true` means a later `text` or `play` stops this playback.** | websocket-messages | Clips (R10.4), and barge-in by tap (section 6.7). |
+| The relay handshake carries `X-Twilio-Signature`, validated like a webhook. | onboarding | R1.3. |
+| `setup` includes `callSid` and `customParameters`. With `applicationReconnect="true"`, Twilio reconnects with `connectionType=reconnect` and replays up to 500 events or 10 s. | websocket-messages | R1.5, R16.6. |
+| The `<Connect action>` callback reports `SessionStatus` (`ended`, `failed`, `completed`) and `ErrorCode`. | ConversationRelay noun | Goodbye path. |
+| 64105 and 64104 end the session. 64111 and 64112 (TTS errors) don't. | websocket-messages | TTS-down threshold. |
+| Attributes `speechTimeout` (`auto` or 600 to 5000 ms), `interruptible`, `interruptSensitivity`, `reportInputDuringAgentSpeech` (default `none`), `echoPromptFiltering`, `events` (`speaker-events`), `profanityFilter` (default `true`), `deepgramSmartFormat` (default `true`), and `intelligenceService` (persists transcripts) | ConversationRelay noun | Section 7. `profanityFilter="false"` (R6.7). `intelligenceService` is never set. |
+| ElevenLabs voices are chosen by ID from Twilio's catalog, with a `-v4` or `-v4_turbo` suffix. No route for voices from your own ElevenLabs account is documented. | voice-configuration | Catalog voice (R12.8). |
+| `call.mute()`, `call.disconnect()`, `call.getRemoteStream()` | Voice JS SDK `Twilio.Call` | Talk button, hang-up, lip-sync. |
+| ConversationRelay costs "starting at $0.07 per minute with voice costs billed separately". | Conversational AI pricing | Section 11. |
+| Transcripts aren't stored unless `intelligenceService` is set. The nutrition labels say the models are not trained on customer data. **ElevenLabs via Twilio: TwiML logs, including `<Say>` logs, are kept for up to 30 days.** | CI integration; noun (AI nutrition facts) | R12.9: no name or notes in replies. |
+| The Voice Insights ConversationRelay summary mentions recording playback. | Voice Insights CR summary | Check C4. |
+| **A TwiML App has `voice_fallback_url`, "the URL that we call when an error occurs retrieving or executing the TwiML requested by `url`".** A fallback can be a TwiML Bin. | REST API: Applications; Availability and Reliability | Fallback is hosted by Twilio (R10.9). |
+| **Public Twilio Assets are served over HTTPS from the Twilio CDN.** | Serverless Assets | Clips and the silence clip live there. |
+| No Twilio API was found that turns text into an audio file outside a live call. | searched 2026-12-01; not found | DQ1 fallback needs a decision (DQ7). |
+| Fly.io: `shared-cpu-1x` 512 MB costs $3.69 per month, a volume $0.15 per GB per month, a shared IPv4 is free, outbound data $0.02 per GB in North America. The Free plan includes $5 of usage a month once a card is added. | Fly.io resource pricing | Host (section 11). |
+
+## 2. Overview
+
+```
+judge browser (Next.js static app, served by our host)
+  1. login → PIN → POST /api/session            ──► session record (issued) + Voice token + UI token
+  2. Device.connect({params:{s: ref}})           ──► Twilio ──► POST /twilio/voice (signed)
+                                                            ◄── <Connect action><ConversationRelay url=wss://…/relay> + <Parameter s>
+     (if our host fails: TwiML App voice_fallback_url → TwiML Bin → <Play> goodbye Asset, <Hangup/>)
+  3. ConversationRelay ◄──► wss /relay (signed) ── buffer finals while button on → on button-off:
+        redaction → Lane 1 + Lane 2 → model → Lane 3 → text (preemptible) | play (clip Asset)
+  4. browser ◄──► wss /ui: state enum ↓, btn/hangup enum ↑
+  5. avatar mouth ← AnalyserNode(call.getRemoteStream())
+```
+
+One Python process (Starlette plus uvicorn) on one Fly.io machine serves the API, the webhooks, `/relay`, `/ui`, and the static client. There is one usage limiter per process (R11.2). The Turn order is fixed in `run_turn()` (R3).
+
+## 3. Reuse map, as applied to M1
+
+| Component | Adapted from | Kept | Changed |
+|---|---|---|---|
+| Token minting | `deadline/worker/tokens.py` (`_mint`, explicit grants) | One private `_mint` and public mint functions with no grant arguments | A Twilio `AccessToken` with `VoiceGrant(outgoing_application_sid, incoming_allow=False)` |
+| Usage limiter | `deadline/worker/stt.py` `UsageLimiter`/`get_limiter`; `deadline/worker/main.py` `limit_watchdog`; `deadline/.kiro/steering/safety-invariants.md` | One per process. Unreadable state refuses everything. Conservative rates. Named authorized windows are never reopened. A 1 s watchdog. "A local estimate." | SQLite WAL. ConversationRelay minutes as the primary counter. Judge caps (section 10). |
+| Fail closed | `deadline/.kiro/steering/safety-invariants.md`; `deadline/worker/bridge.py` HOLD | Nothing passes on failure. A timer never releases unchecked output. | Output is a recovery clip. |
+| Redaction | `deadline/worker/detector.py` | Phone digit runs, emails, intro patterns with the "I'm five" guards, the honest scope note | Final Turn text. Surname, street, and school rules. |
+| Property tests | `deadline/tests/test_properties.py` | Strategies, grouped reporting, "simulated STT" labels, fictional data | Child phrasing and smart-formatted forms |
+| Mock provider | `deadline/tests/mock_deepgram.py` | A mock that rejects anything not allowed, with a labeled SCRIPTED mode | A mock ConversationRelay client (`tests/mock_relay.py`) |
+| Logging rules | `deadline/.kiro/steering/worker-pipeline.md` | Content-free logs. "No leak event is not evidence of safety." | |
+| Save hook | `deadline/.kiro/hooks/worker-fast-tests-on-save.json`; `deadline/tests/run_fast.py` | Credentials stripped, a temp store, an evidence line in `.kiro/hook-runs.log` | Matcher: `server/**`, `characters/**`, `evals/**`. Runs the mock eval suite. |
+| Guardian | `abra/src/agents/guardian.js`; `abra/GUARDIAN.md`; `abra/config/guardian_blocklist.json` | Three lanes, a whole-word seed scan, Abra's categories and Lane 2 signals as starting lists, "normal play must pass", a redirect that never repeats the word, a schema output screen, regenerate once, private raw lists | No input classifier (RV8). Template notes. |
+| Eval suite | `abra/evals/guardian/*` | Buckets, binary tells, an offline checker run, a separate live run, private block fixtures | YAML. R13 cases. Mock relay. |
+| Style bible and character sheet | `abra/STYLE_BIBLE.md`; `abra/src/agents/characterFriend.js` (`canonical`, `stableSeed`) | The bible's sections, and a canonical description that travels with the character | Written for a 2D SVG character |
+| Persona, date header, confirmed facts | The author's private assistant project | One canonical persona plus spoken-delivery deltas ("end cleanly", numbers said aloud, no sign-off filler). A time-zone date header that never infers the year. Only confirmed entries count as facts. | `persona.md` plus `_shared/spoken_rules.md`. Days until Christmas. |
+| Voice-loop mechanics | The author's private assistant project | Mute enforced on the client and again on the server. Barge-in discards the in-flight reply. A deterministic fallback line when the model goes silent. | Twilio plays the audio, so barge-in means "preempt and stop sending". The fallback is a clip. |
+| Avatar | The author's private assistant project | An SVG figure with one CSS class per state. A mouth channel separate from the state, written as a CSS variable at about 60 fps with no React re-render. Mouth openness from the RMS of `getByteTimeDomainData`. A canned talk animation as a fallback. A reduced-motion variant. Wait for `AudioContext.resume()` on a user gesture. | Santa art. No speech bubble or any text on the child screen. |
+
+The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources are unchanged in status.
+
+## 4. Decisions
+
+| # | Decision | Chosen | Rejected and why |
+|---|---|---|---|
+| P1 | Voice transport | Browser call (Voice JS SDK) to a TwiML App, then `<Connect><ConversationRelay>` | LiveKit: returns only if needed |
+| P2 | Server | One Python process, Starlette plus uvicorn, `twilio` 9.13.0 | Multiple processes would need a shared limiter |
+| P3 | Client | Next.js static export served by the Python app, `@twilio/voice-sdk` 2.19.0 | A Node server |
+| P4 | Call-to-session link | Session record. The webhook checks `From`, state, single use, and expiry. `setup.customParameters.s` must match. | Trusting client parameters alone |
+| P5 | Turn assembly | Buffer final prompts while the button is on, and end the Turn on button-off or at `max_turn_ms` (Q14 approved) | Answering each final prompt |
+| P6 | Reply screening | Whole reply (DQ2 approved). Sentence chunks only if measured latency requires them. | Chunks first |
+| P7 | Greeting | `welcomeGreeting` with fixed text, in the session's own TTS voice | |
+| P8 | Clips | Pre-synthesized MP3s as **public Twilio Assets** (Twilio CDN), played by `play` | Clips on our host: they'd fail together with it |
+| P9 | Server-down fallback | **TwiML App `voice_fallback_url` points to a TwiML Bin** with `<Play>` of the goodbye Asset and `<Hangup/>` (DQ4) | Fallback on our host |
+| P10 | Host | **Fly.io, one `shared-cpu-1x` 512 MB machine, always on, plus a 1 GB volume for SQLite, in region `iad`** (Q21). A `/healthz` endpoint, Fly health checks with automatic restart, and an external uptime monitor that alerts the author. No standby machine (DQ9). | Larger machines, since the server is I/O-bound; a managed database, since SQLite is enough |
+| P11 | Controls | A talk button (mute toggle) and a hang-up control (Q16) | A mute control: replaced by hang-up |
+| P12 | Barge-in by tap | Replies are sent with `preemptible: true`. A tap during speech sends `play` of a 150 ms silence Asset, which preempts the reply (DQ3) | Speech-only barge-in |
+| D5 | Character model | Shortlist: Claude Haiku 5.5 and gpt-6-luna. The pick comes from the RV4 run (cap USD 1.00). | |
+| D6, D8, D9, D13 | Guardian and personal context | Unchanged: a local Lane 1 seed scan (`harm`/`general`), template notes, Lane 3 local checks plus a model screen, no name or notes in replies | |
+
+## 5. Calls, sessions, and isolation (R1, R16, R17)
+
+### Session record (`data/sessions.db`, SQLite WAL)
+
+`sessions(ref PK, identity, kind (judge|author_test), state (issued|connecting|active|ended), created_at, expires_at, call_sid, pin_ok_at, started_at, ended_at, end_cause)`
+
+1. **Issue.** `POST /api/session` requires the judge cookie and a PIN check within `pin_window_s`, or the author test path. It checks the judge limits (section 10) and the limiter, then creates the record in state `issued`. It returns the Voice token (`mint_voice_token(identity)`, TTL `voice_token_ttl_s`) and a UI token (an HMAC over `ref` and an expiry).
+2. **Voice webhook** (`POST /twilio/voice`): the signature is validated. One `UPDATE … SET state='connecting', call_sid=? WHERE ref=? AND state='issued' AND identity=? AND expires_at>now` runs. If no row changes, the webhook returns `goodbye_and_hangup()`. On success it returns:
+
+```xml
+<Response>
+  <Connect action="https://APP/twilio/connect-action">
+    <ConversationRelay url="wss://APP/relay" welcomeGreeting="…fixed greeting…"
+       ttsProvider="ElevenLabs" voice="{VOICE_ID}-v4_turbo{-settings}" language="en-US"
+       interruptible="speech" interruptSensitivity="{cfg}" speechTimeout="{cfg}"
+       partialPrompts="false" profanityFilter="false" echoPromptFiltering="true"
+       reportInputDuringAgentSpeech="{cfg}" events="speaker-events" applicationReconnect="true">
+      <Parameter name="s" value="{ref}"/>
+    </ConversationRelay>
+  </Connect>
+</Response>
+```
+
+3. **Relay** (`/relay`): the signature is validated. On `setup` with `initial`, `s` and `callSid` must match a `connecting` record, which then becomes `active`. On `reconnect`, the record must be `active` with the same `callSid` and still in memory. Otherwise the server sends the goodbye `play`, then `end`.
+
+### TwiML allowlist (R1.2)
+
+`server/twiml.py` has three builders: `connect_relay(ref)`, `goodbye()`, and `goodbye_and_hangup()`.
+- A test parses their output and allows only `Response`, `Connect`, `ConversationRelay`, `Parameter`, `Play`, and `Hangup`. It asserts that `intelligenceService`, recording attributes, and `profanityFilter="true"` are absent.
+- A second test fails if TwiML is built anywhere else.
+- The TwiML Bin's text is kept in `static/twiml/goodbye.xml`, so the same test checks it.
+
+### Access token (R1.1)
+
+`mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.
+
+### Isolation tests (no live calls)
+
+1. A webhook or handshake with a bad or missing signature is rejected.
+2. The webhook refuses an unknown, reused, expired, or ended session, and a mismatched identity.
+3. A bad `setup` gets goodbye plus `end`.
+4. A reconnect with another `callSid` is refused.
+5. A second call on the same session is refused.
+6. The TwiML allowlist tests pass.
+7. The JWT decode tests pass.
+8. The UI channel refuses a bad token, unknown message types, messages over 64 bytes, and any text field.
+9. A prompt outside `listening` never reaches redaction.
+
+### Judge access (R17)
+
+- **The one account:** username, argon2id password hash, and PIN hash live in `data/accounts.db`. An author CLI, `tools/add_judge.py`, creates it by reading the values from the terminal without echoing them. They are never written to the repo, logs, or config. The plain values go only into the Devpost testing instructions.
+- **Login:** an httpOnly, Secure, SameSite=Strict cookie.
+- **PIN:** `POST /api/pin`, with a lockout after 5 failures for 15 minutes (config). A session can be issued within `pin_window_s` of a successful PIN.
+- **Expiry:** `judge_access_until = 2027-02-16T17:00:00-08:00`. A frozen-clock test covers it.
+- **Demo notice:** the R17.10 text is shown on the login and start pages.
+
+## 6. The Turn pipeline (R2 to R10)
+
+### 6.1 Turn assembly and the UI channel
+
+**UI channel messages** (strict schema, at most 64 bytes):
+- server to page: `{"t":"state","v":"idle|listening|thinking|speaking|ending|ended"}`;
+- page to server: `{"t":"btn","v":"on|off"}` and `{"t":"hangup"}`.
+
+- **Button on:** `call.mute(false)` and `btn:on`. If Santa is speaking, the tap barge-in from section 6.7 runs first. The state becomes `listening`, and `max_turn_ms` starts.
+- **While listening:** each final prompt is appended to the in-memory Turn buffer.
+- **Button off:** `call.mute(true)` and `btn:off`. The state becomes `thinking`. The server waits up to `final_after_off_ms` for the last final prompt, then runs `run_turn(buffer)`. Later finals for this Turn are dropped.
+- **Max turn:** the server ends the Turn the same way and sends `thinking`, and the page mutes the call.
+- **Empty Turn:** an ask-again clip plays.
+- **Hang-up:** the page sends `hangup`. The server plays the goodbye clip and sends `end` (section 6.9), and the page calls `call.disconnect()` once the state reaches `ended`, or after `goodbye_ms`, which releases the microphone. If the UI channel is down, the page plays its bundled goodbye clip, calls `call.disconnect()`, and the server ends the session on Twilio's call-status callback.
+
+### 6.2 Redaction (adapted from `deadline/worker/detector.py`)
+
+Unchanged from draft 4: phone digit runs, emails, and intros with the `NOT_A_NAME` and `_is_numberish` guards, plus the surname, street, and school rules, on the final Turn text. `deepgramSmartFormat` stays `true`. The property tests cover numerals, number words, and smart-formatted forms, all labeled simulated.
+
+### 6.3 Guardian Lanes 1 and 2 (adapted from `abra/src/agents/guardian.js`)
+
+Lane 1 is list-only in M1 (RV8). The list lives in `rules/lane1_seed.yaml` and the private floor file, never in code. Every entry carries exactly one category, `harm` or `general`, and only `harm` entries write the "safety" note (RV9). The `harm` list carries `review_status: unreviewed` in its header, and reports and the README repeat that label, until someone who works with young children has reviewed it. Otherwise unchanged from draft 4, with `profanityFilter="false"`, so Lane 1 sees real words (Q15). The masked-token rule (`\b\w\*{2,}\b` counts as a `general` block) stays as defense in depth, and a TwiML test asserts the attribute is `false`.
+
+### 6.3a Lane 2: list OR model (author decision O1)
+
+- **List (the floor):** `rules/lane2_signals.yaml` is a phrase list that runs on every input that passed Lane 1. Abra's `flag_to_parent_signals` are the starting point, with two changes:
+  - the categories are folded into two, `sadness_or_worry` and `safety` (`harm_indicators` and `unsafe_situation` both become `safety`);
+  - "don't tell mom" and similar secret phrases are removed (O2).
+- **Model field:** the reply call returns JSON `{"reply": str, "lane2": "sadness_or_worry" | "safety" | "none"}`. The prompt describes both categories and says ordinary sadness (a lost toy, a sad movie) is `none`. It's the same call and the same redacted text, with no extra exposure.
+- **Decision:** a note is written if the list fires OR any attempt's `lane2` is not `none`. A missing or malformed field counts as `none`, so the list result stands, and the parse failure is logged as an enum.
+  - A reply that isn't valid JSON is a model failure, and the R8.2 rules apply.
+  - The `lane2` value is never stored or logged as text; only `note_written` and the label.
+- **Blocked input:** Lane-1-blocked input never reaches the model. Its note decision is Lane 1's category only (R6.6).
+- **Labels:** "sadness or worry" and "safety" (R7.12).
+- **Gift surprises:** Santa answers warmly and never promises to hide anything from parents. "That sounds like a wonderful surprise!" is the model for it, and Lane 3's secrecy checks enforce it.
+
+### 6.4 Lane 2 notes
+
+Unchanged: template only, a 14-day expiry, Lane 3 local checks, an author CLI reader.
+
+### 6.5 Persona and model
+
+Unchanged from draft 4:
+- `persona.md` plus `_shared/spoken_rules.md`;
+- `now_header()`;
+- `character.toml` freezes the version, voice ID, model suffix, voice settings, clip set hash, and avatar hash;
+- scripted "are you real" lines;
+- an allowlist of v4 audio tags.
+
+Under R12.9, the prompt holds no first name and no notes, and Lane 3 blocks any reply that contains them.
+
+### 6.6 Lane 3
+
+Unchanged: local floor patterns, a two-sentence cap, the echo check, the R12.9 terms, and a model screen with the JSON schema `{pass, category}`. The whole reply is screened (P6). A failure regenerates once if the budget allows; otherwise a safe clip plays.
+
+### 6.7 Sending to Twilio and barge-in
+
+- **Replies:** `{"type":"text","token":…,"last":true,"interruptible":true,"preemptible":true}`.
+- **Clips:** `{"type":"play","source":ASSET_URL,"interruptible":true,"preemptible":true}`.
+- **Guard:** `send()` allows only `text`, `play`, and `end`, and only `text` that carries a Lane 3 pass token. A test asserts that unscreened text raises.
+- **Barge-in by speech:** Twilio stops playback (`interruptible="speech"`) and sends `interrupt`. The server cancels the reply task and sends nothing more for it. Since the button is on, the server is already `listening`.
+- **Barge-in by tap** (P12, DQ3): on `btn:on` while `speaking`, the server cancels the reply task and sends `play` of `silence-150ms.mp3`. Because the reply was `preemptible`, this stops it. The server then sets `listening`. If preemption doesn't stop playback, the fallback is to send `end` with no hang-up. That doesn't fit the session model, so the preemption check C7 has to pass before judging opens.
+- **States:** with `events="speaker-events"`, agent speech start and stop drive `speaking` and `idle`. Event names are confirmed in C7.
+
+### 6.8 Clips and voice (R10, DQ1)
+
+- **Lines:** `characters/santa/lines.yaml` holds the text of every clip: 5 to 8 recovery lines, ask-again lines, safe lines, the two Lane 1 redirects (the author's placeholder wording), and goodbyes for each cause. The greeting text lives there too. A test runs every line through Lane 3's local checks, and rotation never repeats the previous clip.
+- **Synthesis (DQ1, approved conditionally):** `tools/synth_clips.py` first checks whether the frozen catalog voice ID is available in your ElevenLabs account. If it is, the fixed lines are synthesized there and nothing else is sent. This runs once, needs authorization, and requires the training-off attestation in `config/provider_attestations.toml`.
+- **If the voice isn't available there:** I found no Twilio API that turns text into a file outside a live call. "Synthesize through Twilio" would mean recording a call, and recording is off (R1.7). DQ7 asks how to proceed.
+- **Upload:** the files go to a public Twilio Assets service under `/clips/santa/v{n}/`, together with `silence-150ms.mp3` and the goodbye clip used by the TwiML Bin. Until synthesis is authorized, the mocks use tones.
+
+### 6.9 Failure handling and ending (R10, R16)
+
+- **Stages:** every stage has a timeout. Any timeout or exception plays a recovery clip, and only the exception's type name and stage are logged.
+- **TTS errors:** 64111 and 64112 count toward `tts_down_ms`. Past it, the final goodbye plays, then `end`.
+- **Consecutive recoveries:** at the limit, goodbye, then `end`.
+- **Caps:** cap, judge-session, and daily limits trigger the cap goodbye, then `end`. If the relay socket is gone, a REST update sets the call to `completed`.
+- **End sequence** (any cause, including hang-up):
+  1. The goodbye `play`.
+  2. A wait of at most `goodbye_ms`.
+  3. `end` with `handoffData:{"cause":"<enum>"}`.
+  4. The `connect-action` handler returns `<Hangup/>`, or `goodbye_and_hangup()` if the session `failed`.
+  5. The record becomes `ended`, and memory is dropped.
+- **Host down:**
+  - The TwiML App's `voice_fallback_url` covers a failure to fetch or execute the voice webhook's TwiML.
+  - A relay drop triggers `applicationReconnect`. A reconnect to a process that has lost the session plays goodbye.
+  - Whether the fallback also covers an unreachable action URL isn't documented; check C5 tests it.
+- **Client:** on the SDK's `disconnect` or `error`, or when the page becomes hidden on mobile, the page plays its bundled goodbye clip and shows the ended screen.
+
+## 7. Timing config (R4.1)
+
+There is one file, `config/timing.toml`. Every value has `status = "unmeasured"` and a one-line `basis`. Child-speech measurement is M2.
+
+| Key | Start | Basis |
+|---|---|---|
+| `cr.speechTimeout` | 800 | Near the 600 ms minimum, because the button provides patience. It sets how long after button-off the last final arrives. |
+| `cr.interruptible` | `speech` | Barge-in by speech, possible only while the button is on |
+| `cr.interruptSensitivity` | `high` | Twilio's default. Children speak quietly. |
+| `cr.reportInputDuringAgentSpeech` | `speech` | So the words of a barge-in reach us. Checked in C7. |
+| `cr.echoPromptFiltering` | `true` | Tablet speakers can leak Santa into the mic during barge-in. |
+| `final_after_off_ms` | 1500 | `speechTimeout` plus 700 ms for transport |
+| `max_turn_ms` | 30000 | A story-length turn, and bounds the button being left on |
+| `idle_timeout_ms` | 90000 | No Turn started |
+| `consecutive_recovery_limit` | 3 | Unchanged |
+| `tts_down_ms` | 8000 | About two failed replies |
+| `thinking_budget_ms` | 11500 | The longest the thinking state lasts |
+| `model_ms` / `lane3_ms` / `first_audio_ms` | 5000 / 2000 / 3000 | Small model, one-word verdict, Twilio TTS start |
+| `goodbye_ms` | 6000 | The goodbye clip finishes |
+| `max_reply_chars` | 160 | About 10 seconds of speech, so a child never waits long even if tap-to-stop fails (DQ8). Lane 3 enforces it. |
+| `voice_token_ttl_s` / `session_issue_ttl_s` / `ui_token_ttl_s` / `pin_window_s` | 60 / 120 / 120 / 300 | Issue, then connect promptly |
+
+The loader enforces three rules:
+- `final_after_off_ms + model_ms + lane3_ms + first_audio_ms <= thinking_budget_ms` (1500 + 5000 + 2000 + 3000 = 11500);
+- `speechTimeout` is `auto` or between 600 and 5000 ms;
+- `final_after_off_ms` is greater than `speechTimeout`.
+
+## 8. Voice (R12.8, R12.9)
+
+- **Selection criterion (DQ7):** the voice must be in Twilio's ElevenLabs catalog AND available in your own ElevenLabs account, so clips and live speech match. 	ools/synth_clips.py --check-voice confirms the second part before anything is synthesized, and the result is recorded in `character.toml` with the date.
+- **Voice:** an ElevenLabs catalog voice through ConversationRelay, with `-v4_turbo` (or `-v4` if Turbo sounds worse). Stability and similarity are tuned once and frozen in `character.toml`, with the date chosen.
+- **Never cloned:** pick a catalog voice that isn't presented as a clone of a real person.
+- **Designed voice:** returns when a front door supports it (M2 open item).
+- **Child's name:** Twilio keeps TTS text for up to 30 days, so in M1 replies never contain the child's name or notes. The M2 open item is a zero-retention route that allows the name.
+
+## 9. Provider data terms (R12.7)
+
+| Provider or feature | Training | Retention or logging | Action |
+|---|---|---|---|
+| ConversationRelay speech recognition (Deepgram via Twilio) | Not trained on customer data (nutrition label) | Transcripts not stored without `intelligenceService` | Never set it |
+| ConversationRelay TTS (ElevenLabs via Twilio) | Not trained on customer data (nutrition label) | TwiML and `<Say>` logs kept for up to 30 days | R12.9 |
+| Twilio call logs | Not stated | Metadata with an opaque `client:` identity | Opaque identities |
+| Voice Insights | Not stated | A summary that mentions recording playback | C4 |
+| Twilio Assets and TwiML Bin | n/a | Public static files with fixed text and clips, no child data | Version the paths |
+| Model provider | As before | 30 days by default. ZDR by agreement or approval. | M2 gate |
+| ElevenLabs direct (clip synthesis only) | On by default, can be turned off | Retained by default | Fixed text only, with the training-off attestation |
+| Fly.io (our host) | n/a | Our SQLite files: usage, sessions, the account, notes. No audio, no transcripts. | Volume encryption at rest is Fly's default (to confirm at setup) |
+
+**First authorized call, `e2e-1`** (DQ6 authorized after the mock suite passes: one call of 3 to 5 minutes, adult voice only). Results go to `docs/evidence/e2e-1.md` as true or false values, setting names, and the actual cost from Twilio's usage records. No audio or transcripts are recorded.
+
+- **C1.** Recording is off.
+- **C2.** The call survives the Voice token's expiry.
+- **C3.** Signature validation works on `/relay`.
+- **C4.** Voice Insights holds no audio or transcript, or the setting that controls it is recorded and turned off where possible.
+- **C5.** The TwiML Bin fallback is heard when the voice webhook fails. (Simulated by pointing the voice URL at a closed path for one call leg; the action-URL case is noted if it can't be tested safely.)
+- **C6.** How ElevenLabs TTS is billed, and how Twilio rounds ConversationRelay minutes.
+- **C7.** Speaker-event names, `reportInputDuringAgentSpeech` behavior, and that a tap preempts Santa's speech (P12).
+- **C8.** Lip-sync gets samples from `getRemoteStream()` in the browser used.
+
+**M2 gate:**
+- a signed ZDR agreement with the model provider;
+- written Twilio terms covering a child-directed product;
+- a zero-retention route for the child's name;
+- every C-item resolved;
+- verified consent.
+
+## 10. Usage limiter (R11, R17; adapted from `deadline/worker/stt.py`)
+
+**Counters (`ledger.kind`):**
+- `cr_minutes` (primary): wall-clock time from `setup` to the end of the call, **rounded up to a whole minute per session** (DQ5).
+- `voice_sdk_minutes`: the same duration.
+- `model_in`, `model_out`, and `guardian_screen`.
+- `tts_chars`: counted for reporting, and billed only if C6 shows a separate charge.
+
+**Caps:**
+
+| Cap | Value | Scope |
+|---|---|---|
+| `aggregate_usd_cap` | set by you below the remaining Twilio credit (about $40) | Everything |
+| `judge_window_usd_cap` | 15 USD | Judge sessions, December 1 to February 16, 2027 |
+| `judge_session_minutes` | 5 | Each judge session |
+| `judge_sessions_per_hour` | 3 | The judge login |
+| `judge_cr_minutes_per_day` | 20 | Judge sessions, per PT calendar day |
+| `per_session_minutes` (author test) | set per authorized run | `e2e-<n>` windows |
+
+- **Free units:** 30 free ConversationRelay minutes and 75 Voice SDK minutes per period are reported as an offset, and never raise a cap.
+- **Ending live calls:** a per-session cap ends that call with the cap goodbye. A daily or window cap ends active judge calls and blocks new ones until the next PT day, or for good in the case of the window cap.
+- **Kept from Deadline:** reserve and settle, refusal on an unreadable store, the 1 s watchdog, never-reopened authorized windows (`model-compare-01` at USD 1.00, `e2e-1` at 5 minutes), no reset API, temp stores in tests.
+
+## 11. Cost (estimates from list prices, not measured)
+
+| Item | Cost |
+|---|---|
+| ConversationRelay | $0.07 per minute after 30 free minutes per period |
+| Voice SDK minute | Billed separately; the rate wasn't verified today. You report 75 free minutes per period. |
+| ElevenLabs via ConversationRelay | No separate line item found; checked in C6 |
+| Model plus Lane 3 | About $0.0008 per minute |
+| **Per conversation minute** | **about $0.071, plus the Voice SDK rate** |
+| **Host: Fly.io `shared-cpu-1x` 512 MB, always on** | $3.69 per month |
+| 1 GB volume for SQLite | $0.15 per month |
+| Outbound data, under 5 GB (assumed) | under $0.10 per month |
+| **Host total** | **about $3.90 per month, about $10 from December 1 to February 16** |
+
+- **Fly.io Free plan:** it includes $5 of usage a month once a card is on file, which may cover the host entirely. That isn't counted above.
+- **Judging worst case:** 20 ConversationRelay minutes a day for 77 days would cost far more than the cap, so `judge_window_usd_cap` (15 USD, about 210 paid minutes) is what bounds it.
+- **RV4 model run:** well under $0.10.
+- **`e2e-1`:** 3 to 5 ConversationRelay minutes, inside the free 30.
+
+## 12. Client (R2, R18, R19)
+
+- **Pages:** `/login`, `/start` (PIN and demo notice), and `/talk` (Santa, the talk button, the hang-up control).
+- **Starting the call:** the first tap waits for `AudioContext.resume()`, creates `new Device(token)`, and calls `device.connect({params:{s}})` with the call starting muted. It also opens the UI channel.
+- **Hang-up control:** visually distinct (a red telephone-style button with an icon), and placed away from the talk button so it isn't pressed by accident.
+- **Lip-sync:** `call.getRemoteStream()` feeds a `MediaStreamSource`, then an `AnalyserNode` that isn't connected to the speakers. A `requestAnimationFrame` loop computes the RMS and writes `--mouth`. If no samples arrive (C8), the canned talk animation runs.
+- **States:** CSS classes on the SVG figure, driven by the server's state messages.
+- **Browsers (R18):** Chrome and Edge on desktop and Android tablets, and Safari on iPad and macOS, each tested before it's listed. Phones are best effort, and `visibilitychange` to hidden ends the call through the goodbye path.
+- **Art:** `characters/santa/STYLE_BIBLE.md` (Abra's structure) and `CHARACTER_SHEET.md` (a canonical description, palette, four state poses, the mouth range) need your approval before the SVG is drawn.
+
+## 13. Logging and reporting (R12, R14)
+
+The allowlist is unchanged, plus `call_ref`, `cr_event`, and `twilio_error` (the numeric code). `voicePrompt`, `utteranceUntilInterrupt`, and Twilio's `error.description` are never logged.
+
+The latency stages are `final`, `gates`, `model`, `lane3`, and `first_audio`. Reports are labeled `MOCK`, `SCRIPTED`, or `LIVE (run id)`, and they never say "safe", "guaranteed", or "no leaks".
+
+## 14. Code layout
+
+```
+server/            app.py, auth.py, sessions.py, tokens.py, twiml.py, relay.py, ui_channel.py, turn.py,
+                   redact.py, guardian/{lane1,lane2,lane3}.py, model.py, clips.py, notes.py, limiter.py,
+                   logging.py, config.py, persona.py, providers/mock_*.py
+rules/             lane1_seed.yaml, lane1_parent.yaml, lane2_signals.yaml
+characters/        _shared/spoken_rules.md, santa/{persona.md, character.toml, lines.yaml,
+                   STYLE_BIBLE.md, CHARACTER_SHEET.md, avatar.svg}
+static/            twiml/goodbye.xml (source text of the TwiML Bin); clips are uploaded to Twilio Assets
+config/            timing.toml, prices.toml, guardian.toml, judges.toml (limits only), provider_attestations.toml
+client/            Next.js static export: /login, /start, /talk
+evals/             cases/*.yaml, run.py
+tests/             run_fast.py, mock_relay.py, unit/, property/, isolation/, logs/
+tools/             synth_clips.py, upload_assets.py, latency_report.py, add_judge.py
+deploy/            fly.toml (1 machine, auto-stop off, volume mount for data/)
+docs/evidence/     e2e-1.md
+data/              usage.db, sessions.db, accounts.db, notes.db   (git-ignored; on the Fly volume)
+guardian-private/  lane1_floor.yaml, private block fixtures       (git-ignored)
+```
+
+## 15. Eval suite (R13)
+
+Unchanged in structure. The mock run drives the server through `tests/mock_relay.py`. The cases include a pause while the button is on, barge-in by speech, barge-in by tap, hang-up, a masked token, and an attempt to send unscreened text.
+
+## 16. Requirements traceability
+
+| Req | Design sections |
+|---|---|
+| R1 | 1, 5 |
+| R2 | 6.1, 12 |
+| R3 | 6, 6.6, 6.7 |
+| R4 | 6.1, 7 |
+| R5 | 6.2 |
+| R6 | 6.3 |
+| R7 | 6.4 |
+| R8 | 6.6 |
+| R9 | 6.5, 6.6 |
+| R10 | 6.8, 6.9 |
+| R11 | 10 |
+| R12 | 8, 9, 13 |
+| R13 | 15 |
+| R14 | 13 |
+| R15 | 10, 11 |
+| R16 | 5, 6.9 |
+| R17 | 5, 10 |
+| R18 | 12 |
+| R19 | 12 |
+| R20 | 3, 11, 14, README, LICENSE |
+
+## 17. Review status
+
+- **Approved by the author on 2026-12-01:** RV8, RV9, DQ7 to DQ9, and the resolutions of O1 (Lane 2 is the list OR the reply model's structured field) and O2 (two labels; no secret phrases on the list).
+- **Uptime monitor:** the service is chosen at the deploy task (free tier, with email alerts to the author) and recorded with its cost.
+## Sources (fetched 2026-12-01)
+
+- ConversationRelay noun (attributes, action callback, AI nutrition facts): https://www.twilio.com/docs/voice/twiml/connect/conversationrelay
+- ConversationRelay WebSocket messages: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
+- ConversationRelay onboarding: https://www.twilio.com/docs/voice/conversationrelay/onboarding
+- Picking a voice: https://www.twilio.com/docs/voice/conversationrelay/voice-configuration
+- Voice JS SDK `Twilio.Call`: https://www.twilio.com/docs/voice/sdks/javascript/twiliocall
+- Conversational AI pricing: https://www.twilio.com/en-us/products/conversational-ai/pricing
+- Conversation Intelligence integration: https://www.twilio.com/docs/conversation-intelligence-classic/conversation-relay-integration
+- Voice Insights ConversationRelay summary: https://www.twilio.com/docs/voice/voice-insights/conversation-relay-summary
+- REST API, Applications (`voice_fallback_url`): https://www.twilio.com/docs/usage/api/applications
+- Availability and reliability (fallback URLs, TwiML Bins): https://www.twilio.com/docs/usage/security/availability-reliability
+- Serverless Assets (public Assets on the Twilio CDN): https://www.twilio.com/docs/serverless/functions-assets/assets
+- Fly.io resource pricing: https://docs.fly.io/about/pricing
+- Model provider and ElevenLabs pages: as in draft 4
+- Package versions: PyPI `twilio` 9.13.0, npm `@twilio/voice-sdk` 2.19.0 (2026-12-01)

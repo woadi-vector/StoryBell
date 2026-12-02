@@ -1,0 +1,27 @@
+[project]
+name = "holiday-figure-chat"
+version = "0.1.0"
+description = "A child talks with Santa over Twilio ConversationRelay, with safety gates on every word in and out."
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+authors = [{ name = "Jason Wold" }]
+# Exact pins live in requirements.txt (generated with pip freeze).
+dependencies = [
+  "starlette==1.10.0",
+  "uvicorn==0.55.0",
+  "twilio==9.13.0",
+  "websockets==17.4",
+  "httpx==0.29.0",
+  "PyYAML==6.0.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "hypothesis==6.170.27",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

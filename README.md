@@ -1,0 +1,35 @@
+# Holiday Figure Chat
+
+Working title. A child talks out loud with Santa, who appears as an animated character on screen. The child's browser places a Twilio voice call, and Twilio ConversationRelay handles speech-to-text, text-to-speech, and turn-taking. Our server checks every word on the way in and every reply on the way out. A parent sets everything up, and no other person can join the call.
+
+This is a creative, comforting experience for families. It is not a monitoring, diagnostic, or reporting product.
+
+Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
+
+> **Status (2026-12-01): planning only.** Requirements and design are drafted and awaiting the author's approval. No application code exists yet.
+
+## Provenance
+
+- **The brief was prepared outside Kiro, after the entry period opened.**
+  - The author prepared `HolidayFigureChat-Kiro-Start.md` in Claude after 9:00 AM PT on December 1, 2026, the opening of the hackathon period. The same applies to the steering files in `.kiro/steering/`, `docs/REUSE-MAP.md`, and the first version of `docs/KIRO-USAGE.md`.
+  - File evidence from this workspace (Windows file system times, read 2026-12-01):
+
+| File | Created (PT) |
+|---|---|
+| `HolidayFigureChat-Kiro-Start.md` | 2026-12-01 09:56:34 |
+| `.kiro/steering/safety-invariants.md` | 2026-12-01 09:56:44 |
+| `.kiro/steering/character-voice.md` | 2026-12-01 09:56:48 |
+| `.kiro/steering/kiro-usage-ledger.md` | 2026-12-01 09:56:50 |
+| `docs/REUSE-MAP.md` | 2026-12-01 09:57:10 |
+| `docs/KIRO-USAGE.md` | 2026-12-01 09:57:12 |
+
+  - These times show when each copy was placed in this workspace, not when it was written. The preparation time comes from the author.
+  - Kiro has not edited the brief, the steering files, or the reuse map. All five show a modified time of 14:16:28 PT on December 1. That is before Kiro's first file in this workspace (`requirements.md`, created 14:24:20 PT). The likely cause is the OneDrive sync this folder is in, but that is unverified.
+- **Reuse map redacted.** `docs/REUSE-MAP.md` is committed with the private project's name and file paths replaced on December 1, 2026, at the author's direction. A dated note at its top says so, and the original is kept privately. The brief is committed unchanged.
+- **The architecture in the brief is superseded.** The brief proposes LiveKit and a separate speech-to-text adapter. The author moved the project to Twilio ConversationRelay on December 1, 2026. The brief is kept unchanged as a historical record, and `.kiro/specs/live-conversation/requirements.md` (draft 4) is the current statement.
+- **Planning in Kiro.** Requirements and design were drafted in Kiro IDE, in `.kiro/specs/live-conversation/`, with the author's answers and review decisions recorded in those files. What Kiro was used for, with evidence, is in `docs/KIRO-USAGE.md`.
+- **Reference code.** The design adapts patterns from the author's earlier public projects (deadline, abra, dailies) and from the author's private assistant project. Read-only copies sit outside this repository. No files were copied, and none are committed (`.gitignore` excludes them).
+
+## License
+
+MIT. See `LICENSE`.

@@ -1,0 +1,29 @@
+# Read-only reference clones. They live outside this repo; these entries stop a copy,
+# junction, or symlink from ever being committed. The private reference repo is not named here.
+reference/
+**/reference/
+deadline/
+abra/
+dailies/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local state: usage limiter and parent notes (never committed, never hand-edited)
+data/
+
+# Private Lane 1 floor list (kept out of repo history; its hash is pinned in config)
+guardian-private/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+
+# Node / Next.js
+node_modules/
+.next/

@@ -1,0 +1,34 @@
+# Pre-commit check configuration (tools/precommit_check.py).
+#
+# Goal: keep a literal out of the repository, not secrecy. The private reference project's
+# name is never written here; only SHA-256 hashes of its normalized forms are.
+# Normalization: lowercase, keep only [a-z0-9], join the words with no separator.
+# Up to `max_words` consecutive words are joined and checked, so the name is caught whole,
+# hyphenated, split by spaces or underscores, camel-cased, or inside a path or URL.
+
+max_words = 3
+
+# Lengths of the normalized blocked names, used for the sliding-window match.
+blocked_name_lengths = [16, 6]
+
+blocked_name_hashes = [
+  "7fed0e0afdef5db28247c700cc1f75e79bcfced6570082911ba19eeac3c9de23", # private project repository name
+  "bd862cc1107a5352efbc4f4edc6905607146a1c99f6a39867786e926543c423c", # private project's assistant name
+]
+
+# Files committed unchanged by author decision (R20.6, Q23). Exempt from the name check only.
+name_check_exempt = [
+  "HolidayFigureChat-Kiro-Start.md",
+]
+
+# Path prefixes that must never be committed.
+blocked_path_prefixes = [
+  "reference/",
+  "guardian-private/",
+  "data/",
+  ".venv/",
+]
+
+# File names that must never be committed (secrets). `.env.example` is allowed.
+blocked_env_pattern = '^\.env(\..+)?$'
+allowed_env_files = [".env.example"]

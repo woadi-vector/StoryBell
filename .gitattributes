@@ -1,0 +1,7 @@
+# Keep LF everywhere so git never rewrites working copies (the brief is committed unchanged),
+# and so .githooks/pre-commit runs under sh on every platform.
+* text=auto eol=lf
+*.mp3 binary
+*.wav binary
+*.png binary
+*.db binary
