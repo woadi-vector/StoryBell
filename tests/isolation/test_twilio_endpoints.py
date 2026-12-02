@@ -54,7 +54,7 @@ class Env:
         kw.setdefault("signed_url", "wss://hfc.test/relay")
         return MockRelay(ws_url=f"{self.ws_base}/relay", **kw)
 
-    def new_session(self, ttl_s: float = 120.0, kind: str = "judge") -> S.Session:
+    def new_session(self, ttl_s: float = 120.0, kind: str = "judge_twilio") -> S.Session:
         return self.store.issue(kind, ttl_s=ttl_s)
 
     async def call_voice(self, s: S.Session, call_sid: str | None = None) -> tuple[httpx.Response, str]:
@@ -613,7 +613,7 @@ def test_dispatch_ignores_a_prompt_when_ending_and_never_calls_the_handler():
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             deps = SimpleNamespace(auth_token=TEST_AUTH_TOKEN, public_base=PUBLIC, data_dir=Path(tmp), clip_base=CLIP, extra={})
             st = create_app(deps, relay_handlers=RelayHandlers(on_prompt=on_prompt)).state.hfc
-            s = st.store().issue("judge", ttl_s=60)
+            s = st.store().issue("judge_twilio", ttl_s=60)
             st.store().mark_connecting(s.ref, s.identity, sid())
             call = st.store().get(s.ref).call_sid
             st.store().mark_active(s.ref, call)

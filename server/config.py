@@ -146,21 +146,36 @@ def parse_guardian(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def parse_judges(data: dict[str, Any]) -> dict[str, Any]:
+JUDGE_ACCOUNTS = ("twilio", "kiroween")
+
+
+def _parse_judge_account(name: str, data: Any) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ConfigError(f"judges: [{name}] must be a table")
     try:
         until = datetime.fromisoformat(data["access_until"])
-    except (KeyError, ValueError) as e:
-        raise ConfigError("judges: access_until must be an ISO 8601 time with an offset") from e
+    except (KeyError, ValueError, TypeError) as e:
+        raise ConfigError(f"judges.{name}: access_until must be an ISO 8601 time with an offset") from e
     if until.tzinfo is None:
-        raise ConfigError("judges: access_until needs a UTC offset")
+        raise ConfigError(f"judges.{name}: access_until needs a UTC offset")
     for key in ("session_minutes", "sessions_per_hour", "cr_minutes_per_day", "pin_max_failures",
                 "pin_lockout_minutes"):
-        if not isinstance(data.get(key), int) or data[key] <= 0:
-            raise ConfigError(f"judges: {key} must be a positive integer")
-    if not isinstance(data.get("window_usd_cap"), (int, float)) or data["window_usd_cap"] <= 0:
-        raise ConfigError("judges: window_usd_cap must be a positive number")
+        v = data.get(key)
+        if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+            raise ConfigError(f"judges.{name}: {key} must be a positive integer")
+    cap = data.get("window_usd_cap")
+    if not isinstance(cap, (int, float)) or isinstance(cap, bool) or cap <= 0:
+        raise ConfigError(f"judges.{name}: window_usd_cap must be a positive number")
+    if not isinstance(data.get("hackathon"), str) or not data["hackathon"].strip():
+        raise ConfigError(f"judges.{name}: hackathon must name the hackathon")
     return {**data, "access_until": until}
 
+
+def parse_judges(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """One judge account per hackathon, each with its own caps and cutoff (author decision 2026-12-02)."""
+    if set(data) != set(JUDGE_ACCOUNTS):
+        raise ConfigError("judges: exactly the accounts " + ", ".join(JUDGE_ACCOUNTS) + " are required")
+    return {name: _parse_judge_account(name, data[name]) for name in JUDGE_ACCOUNTS}
 
 def load(config_dir: Path = CONFIG_DIR) -> Config:
     return Config(

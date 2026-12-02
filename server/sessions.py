@@ -19,7 +19,8 @@ from pathlib import Path
 from server.tokens import IDENTITY_RE
 
 STATES = ("issued", "connecting", "active", "ended")
-KINDS = frozenset({"judge", "author_test"})
+# One kind per login, so the limiter can count each judge account separately (author decision 2026-12-02).
+KINDS = frozenset({"judge_twilio", "judge_kiroween", "author_test"})
 # Enum-shaped, content-free causes. Task 2.11 chooses which to use where.
 END_CAUSES = frozenset({"hangup", "goodbye", "idle", "time_limit", "dropped", "takeover", "error",
                         "expired", "limit", "refused"})
@@ -28,7 +29,7 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions(
   ref TEXT PRIMARY KEY,
   identity TEXT NOT NULL UNIQUE,
-  kind TEXT NOT NULL CHECK (kind IN ('judge','author_test')),
+  kind TEXT NOT NULL CHECK (kind IN ('judge_twilio','judge_kiroween','author_test')),
   state TEXT NOT NULL CHECK (state IN ('issued','connecting','active','ended')),
   created_at REAL NOT NULL,
   expires_at REAL NOT NULL,

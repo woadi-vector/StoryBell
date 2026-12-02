@@ -7,6 +7,7 @@ A child talks out loud with Santa, who appears as an animated character on scree
 This is a creative, comforting experience for families. It is not a monitoring, diagnostic, or reporting product.
 
 Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
+The author may also submit it to Kiroween (Frankenstein category). Both hackathons and their judging windows are recorded in `docs/KIRO-USAGE.md`. The `.kiro/` directory, including `.kiro/hook-runs.log`, is committed on purpose.
 
 > **Status (2026-12-02): Phase 1 done, Phase 2 started.** Requirements and design are approved. Phase 1 (mock ConversationRelay and the eval suite) is complete. The gate pipeline is under construction, so the mock eval suite reports 0 of 39 cases met (MOCK), as expected until Phase 2 finishes.
 >

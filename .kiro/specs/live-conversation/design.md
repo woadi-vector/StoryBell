@@ -151,10 +151,10 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 
 ### Judge access (R17)
 
-- **The one account:** username, argon2id password hash, and PIN hash live in `data/accounts.db`. An author CLI, `tools/add_judge.py`, creates it by reading the values from the terminal without echoing them. They are never written to the repo, logs, or config. The plain values go only into the Devpost testing instructions.
+- **Two accounts, one per hackathon (author decision 2026-12-02):** `twilio` and `kiroween`. Each has its own username, argon2id password hash, and PIN hash in `data/accounts.db`. An author CLI, `tools/add_judge.py --account twilio|kiroween`, creates each by reading the values from the terminal without echoing them. They are never written to the repo, logs, or config. The plain values go only into that hackathon's testing instructions. The session `kind` is `judge_twilio` or `judge_kiroween`, so every counter, lockout, and cap is keyed by account.
 - **Login:** an httpOnly, Secure, SameSite=Strict cookie.
 - **PIN:** `POST /api/pin`, with a lockout after 5 failures for 15 minutes (config). A session can be issued within `pin_window_s` of a successful PIN.
-- **Expiry:** `judge_access_until = 2027-02-16T17:00:00-08:00`. A frozen-clock test covers it.
+- **Expiry:** per account, from `config/judges.toml`: `twilio` 2027-02-16T17:00:00-08:00, `kiroween` 2027-01-29T17:00:00-08:00 (time of day assumed). Frozen-clock tests cover both, and show that one expiring leaves the other working.
 - **Demo notice:** the R17.10 text is shown on the login and start pages.
 
 ## 6. The Turn pipeline (R2 to R10)
@@ -325,10 +325,11 @@ The loader enforces three rules:
 | Cap | Value | Scope |
 |---|---|---|
 | `aggregate_usd_cap` | set by you below the remaining Twilio credit (about $40) | Everything |
-| `judge_window_usd_cap` | 15 USD | Judge sessions, December 1 to February 16, 2027 |
-| `judge_session_minutes` | 5 | Each judge session |
-| `judge_sessions_per_hour` | 3 | The judge login |
-| `judge_cr_minutes_per_day` | 20 | Judge sessions, per PT calendar day |
+| `judges.twilio.window_usd_cap` | 15 USD (approved) | The `twilio` login, December 1 to February 16, 2027 |
+| `judges.kiroween.window_usd_cap` | 10 USD (**proposed**, awaiting approval) | The `kiroween` login, until January 29, 2027 |
+| `judge_session_minutes` | 5 | Each judge session, both logins |
+| `judge_sessions_per_hour` | 3 | Each login separately |
+| `judge_cr_minutes_per_day` | 20 | Each login separately, per PT calendar day |
 | `per_session_minutes` (author test) | set per authorized run | `e2e-<n>` windows |
 
 - **Free units:** 30 free ConversationRelay minutes and 75 Voice SDK minutes per period are reported as an offset, and never raise a cap.
@@ -350,7 +351,7 @@ The loader enforces three rules:
 | **Host total** | **about $3.90 per month, about $10 from December 1 to February 16** |
 
 - **Fly.io Free plan:** it includes $5 of usage a month once a card is on file, which may cover the host entirely. That isn't counted above.
-- **Judging worst case:** 20 ConversationRelay minutes a day for 77 days would cost far more than the cap, so `judge_window_usd_cap` (15 USD, about 210 paid minutes) is what bounds it.
+- **Judging worst case:** 20 ConversationRelay minutes a day for 77 days would cost far more than the cap, so each login's window cap is what bounds it: 15 USD (about 210 paid minutes) for `twilio`, and a proposed 10 USD for `kiroween`. Together they are 25 USD of a remaining credit of about 40 USD, which leaves room for the authorized runs (`model-compare-01` at 1 USD, `e2e-1`). The aggregate cap still applies to both logins together, and each cap is a ceiling, not a forecast.
 - **RV4 model run:** well under $0.10.
 - **`e2e-1`:** 3 to 5 ConversationRelay minutes, inside the free 30.
 

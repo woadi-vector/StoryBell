@@ -20,6 +20,20 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 - Hook: `.kiro/hooks/fast-tests-on-save.json` (PostFileSave on `server/`, `characters/`, `evals/`; runs `tests/run_fast.py`). Created 2026-12-01 in task 1.9. It has not run yet: on 2026-12-02 a save of `server/twiml.py` made by Kiro's file-edit tool produced no `trigger=hook` line within 65 seconds (the edit was reverted). It moves to Used when `.kiro/hook-runs.log` shows a `trigger=hook` line.
 - Property-based tests: identifier detection on child phrasing (required by R5.6, not written yet)
 
+## Hackathons
+
+| | Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC | Kiroween, Frankenstein category |
+|---|---|---|
+| Status | Entered | **May also be submitted** (author decision 2026-12-02) |
+| Entry period or deadline | December 1, 2026 9:00 AM PT to January 25, 2027 5:00 PM PT | Submission deadline December 4, 2026 2:00 PM PT |
+| Judging window (judge login works until) | February 16, 2027 5:00 PM PT | January 29, 2027 (the 5:00 PM PT time of day is an assumption copied from the Twilio login) |
+| Judge login | `twilio`, caps approved (Q18) | `kiroween`, separate credentials, caps, counters, and cutoff; caps **proposed**, awaiting approval |
+| Repo rule that matters | MIT `LICENSE`, public repo, provenance section | `/.kiro` at the repo root, and no part of it gitignored |
+
+- The Kiroween dates and rules above come from the author. Kiro has not read the Kiroween rules page, so eligibility questions (for example, how Kiroween treats work that began on December 1) are unchecked.
+- Decision (author, 2026-12-02): `.kiro/hook-runs.log` is committed, including its first line, a FAIL from an interrupted dependency install, as the honest record. `.gitignore` no longer has any `.kiro` rule, and a test (`tests/unit/test_repo_rules.py`) fails if one returns. Each fast run now appends a line, so the working tree shows that file as modified until the next commit.
+- Decision (author, 2026-12-02): a second judge login for Kiroween judges, separate from the Twilio judge login (R17.1, R17.11; tasks 2.10, 2.12, 5.4, 7.3). The session record already has one `kind` per login. The `kiroween` window cap of 10 USD is Kiro's proposal, chosen so both windows together (25 USD) stay under a remaining credit of about 40 USD. The author has not approved it.
+
 ## Provenance
 
 - The author prepared the brief (`HolidayFigureChat-Kiro-Start.md`), the steering files, `docs/REUSE-MAP.md`, and the first version of this ledger in Claude, not Kiro, after 9:00 AM PT on December 1, 2026, the opening of the Twilio Voice AI Hackathon period. The workspace copies were created between 09:56:34 and 09:57:12 PT that day (file system times). The preparation time itself comes from the author. Details are in `README.md` under Provenance.
@@ -72,3 +86,5 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 - 2026-12-02: Kiro executed task 2.1 (session records with atomic forward-only transitions and a database trigger; Voice token minting with no grant arguments). Finding: the Twilio SDK omits the incoming block when incoming_allow=False, so the token test asserts the key is absent, which is Twilio's disabled state. 38 new tests; the Phase 1 hook still has not run.
 - 2026-12-02: Kiro executed task 2.2 (server/twiml.py with three validated builders, static/twiml/goodbye.xml with a placeholder URL until task 3.8, allowlist and grep tests). .gitignore now excludes *.code-workspace and .kiro/hook-runs.log at the author's direction. The hook stays a Candidate until the author's manual save produces a 	rigger=hook line.
 - 2026-12-02: author decisions on task 2.2 applied (speechTimeout doc check recorded in the design with a boundary config test; partialPromptOnHangup="false" hard-coded with the other two attributes). Kiro executed task 2.3: signed webhooks (/twilio/voice, /twilio/connect-action, /twilio/status), the /relay handshake and setup/econnect matching, and prompts ignored once a session starts ending. 60 isolation tests. Kiro broke each main safeguard on purpose (signature check, session check, prompt ignoring, reconnect checks) and the tests failed each time. The reconnect call-sid check is enforced twice, so removing either one alone is not caught, and removing both is.
+- 2026-12-02: author decision for Kiroween compatibility. Removed `.kiro/hook-runs.log` from `.gitignore` and committed it with its FAIL line. Added the `kiroween` judge account to `config/judges.toml` (parser requires exactly the two accounts) and split the session kind into `judge_twilio` and `judge_kiroween`. Updated R17, R20.10, the design's judge section and caps table, and tasks 2.10, 2.12, 5.4, and 7.3. Recorded both hackathons and their windows in the new Hackathons section. The save hook still has no `trigger=hook` line.
+- 2026-12-02: the committed .kiro/hook-runs.log has three FAIL lines in total, all 	rigger=manual: the first (interrupted install, 15:38 UTC) and two at 18:23 UTC, where the new test that requires the log to be tracked failed because the log was not yet committed. Kept as is.

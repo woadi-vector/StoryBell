@@ -9,6 +9,8 @@ One live voice conversation between a child and Santa, who appears as an animate
 
 The project is an entry in the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC. The entry period runs from December 1, 2026 at 9:00 AM PT to January 25, 2027 at 5:00 PM PT. Judges get access until February 16, 2027 at 5:00 PM PT.
 
+The author may also submit the same project to Kiroween (Frankenstein category), with a submission deadline of December 4, 2026 at 2:00 PM PT and judging through January 29, 2027 (author decision, 2026-12-02). Kiroween requires a `/.kiro` directory at the repository root and warns against gitignoring it or any subfolder (R20.10). Kiroween judges get their own login (R17.11). The author gave the Kiroween rules and dates; Kiro has not read them.
+
 All gate, persona, and eval work runs on mocks. Live Twilio calls happen only for end-to-end checks the author authorizes, one at a time.
 
 The product is a creative, comforting experience. It is not a monitoring, diagnostic, or mandated-reporting system and must not present itself as one.
@@ -278,16 +280,17 @@ Acceptance criteria:
 **User story:** As a hackathon judge, I want to try Santa from a website with a login, without the author's help.
 
 Acceptance criteria:
-1. There SHALL be one judge login, with a PIN. The credentials SHALL go only in the Devpost testing instructions and SHALL never be committed. The password and PIN SHALL be stored only as salted hashes.
+1. There SHALL be one judge login per hackathon (`twilio` and `kiroween`), each with its own PIN. The credentials SHALL go only in that hackathon's testing instructions and SHALL never be committed. Each password and PIN SHALL be stored only as salted hashes.
 2. Starting a session SHALL require the PIN after login. The PIN stands in for the parent's start gate.
 3. Each judge session SHALL be capped at 5 minutes.
-4. The judge login SHALL be limited to 3 sessions per hour.
-5. Judge sessions SHALL be limited to 20 ConversationRelay minutes per day.
-6. Judge sessions SHALL have their own dollar cap of 15 USD for the judging window, separate from the aggregate cap (R11).
+4. Each judge login SHALL be limited to 3 sessions per hour.
+5. Each login's sessions SHALL be limited to 20 ConversationRelay minutes per day.
+6. Each login SHALL have its own dollar cap for its judging window, separate from the other login's and from the aggregate cap (R11). The `twilio` cap is 15 USD (approved). The `kiroween` cap is proposed at 10 USD and awaits the author's approval.
 7. THE spend caps and every other R11 limit SHALL stay in force for judge sessions.
-8. Judge access SHALL be free to judges and unrestricted in features until February 16, 2027 at 5:00 PM PT. After that time, judge login SHALL stop working automatically.
+8. Judge access SHALL be free to judges and unrestricted in features until each login's cutoff: February 16, 2027 at 5:00 PM PT for `twilio`, and January 29, 2027 at 5:00 PM PT for `kiroween` (the time of day is an assumption; the author gave the date). After its cutoff, a login SHALL stop working automatically, and the other login is unaffected.
 9. THE judge account SHALL NOT change settings, caps, or rules.
 10. THE judge page SHALL say that it is a demo, that adults should use adult or synthetic voices, and that no real child should take part.
+11. THE two logins SHALL be separate in every way that matters: credentials, PIN, lockout counters, rate limits, daily minutes, window cap, cutoff, and the session `kind` (`judge_twilio`, `judge_kiroween`). One login reaching a cap or its cutoff SHALL NOT affect the other. The aggregate cap and every R11 limit apply to both together.
 
 ### R18. Supported browsers (new)
 
@@ -322,6 +325,7 @@ Acceptance criteria:
 7. THE always-on host SHALL cost under 10 USD a month, support WebSockets, and run through February 16, 2027. The design records the choice and the cost.
 8. THE host SHALL have a health check, automatic restart, and an uptime alert that goes to the author. One machine is enough, with no standby (author decision DQ9).
 9. THE copyright holder in `LICENSE` SHALL be Jason Wold, because the hackathon rules require the submission to be solely owned by the entrant (Q24).
+10. THE repository SHALL have a `.kiro` directory at its root, and `.gitignore` SHALL NOT ignore `.kiro` or any subfolder or file in it, including `.kiro/hook-runs.log` (Kiroween rule, author decision 2026-12-02). A test enforces this. The log is committed as the honest record, including its FAIL line from the first, interrupted install.
 
 ## Out of scope for M1
 

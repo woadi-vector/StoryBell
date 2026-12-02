@@ -1,10 +1,31 @@
-# Judge access limits (R17; design sections 5 and 10). Limits only: the judge's username,
-# password, and PIN are never stored here (task 2.12 stores salted hashes in data/).
+# Judge access limits (R17; design sections 5 and 10). Limits only: no username, password, or PIN
+# is stored here (task 2.12 stores salted hashes in data/). There is one account per hackathon,
+# each with its own credentials, caps, counters, and cutoff. The aggregate cap and every R11 limit
+# apply across both.
+#
+# Status of the numbers:
+#   twilio    approved by the author (Q18, 2026-12-01).
+#   kiroween  PROPOSED 2026-12-02, not yet approved. Per-session and rate limits mirror the Twilio
+#             login. The window cap is 10 USD (not 15) so that both judge windows together stay
+#             well under the aggregate cap. The cutoff is Jan 29 2027 at 5:00 PM PT: the author gave
+#             the date only, and the time of day is an assumption copied from the Twilio login.
 
+[twilio]
+hackathon = "Twilio Voice AI Hackathon (Devpost), Track 2"
 access_until = "2027-02-16T17:00:00-08:00"
 session_minutes = 5
 sessions_per_hour = 3
 cr_minutes_per_day = 20
 window_usd_cap = 15.0
+pin_max_failures = 5
+pin_lockout_minutes = 15
+
+[kiroween]
+hackathon = "Kiroween (Frankenstein category)"
+access_until = "2027-01-29T17:00:00-08:00"
+session_minutes = 5
+sessions_per_hour = 3
+cr_minutes_per_day = 20
+window_usd_cap = 10.0
 pin_max_failures = 5
 pin_lockout_minutes = 15

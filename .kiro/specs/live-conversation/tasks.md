@@ -159,7 +159,7 @@ Rules for every task:
   - ConversationRelay minutes are the primary counter, rounded up to whole minutes per session.
   - Voice SDK minutes, model use, and Guardian use are counted too.
   - Free units are reported as an offset.
-  - Caps: aggregate, judge window (15 USD), judge session (5 minutes), 3 judge sessions per hour, 20 judge ConversationRelay minutes per day.
+  - Caps: aggregate, and for each judge login separately (`twilio`, `kiroween`): window USD (15 and a proposed 10), session (5 minutes), 3 sessions per hour, 20 ConversationRelay minutes per day. Counters are keyed by session `kind`.
   - Named authorized windows can never be reopened.
   - A 1 s watchdog ends active calls.
   - There is no reset API, and the tests use temp stores.
@@ -174,11 +174,11 @@ Rules for every task:
   - Hang-up runs the goodbye path.
   - _Requirements: R10.1 to R10.3, R10.5, R10.7 to R10.9, R16.1 to R16.7_
 - [ ] **2.12 Judge access.**
-  - `server/auth.py` handles the single judge account: an argon2id password hash and a PIN hash, an httpOnly cookie, PIN lockout, `pin_window_s`, and the per-IP and per-account rate limits.
-  - `tools/add_judge.py` reads values without echoing them.
-  - The `judge_access_until` cutoff is tested with a frozen clock.
+  - `server/auth.py` handles two judge accounts, `twilio` and `kiroween`, each with an argon2id password hash and a PIN hash, an httpOnly cookie, PIN lockout, `pin_window_s`, and the per-IP and per-account rate limits. A cookie for one account never works as the other.
+  - `tools/add_judge.py --account twilio|kiroween` reads values without echoing them.
+  - Each account's `access_until` cutoff is tested with a frozen clock, including that one expiring leaves the other working.
   - The judge account has no settings surface.
-  - _Requirements: R17.1, R17.2, R17.8, R17.9_
+  - _Requirements: R17.1, R17.2, R17.8, R17.9, R17.11_
 - [ ] **2.13 Log canary test and checkpoint (Gate G1).**
   - A full mocked session runs with canary strings in the fixtures. Assert that no captured output contains them.
   - The whole mock eval suite passes.
@@ -292,7 +292,7 @@ Rules for every task:
 - [ ] **5.4 Private files and the judge account.**
   - Upload the private Lane 1 floor file to the volume.
   - The server must verify its hash at startup.
-  - The author runs `add_judge.py` on the host.
+  - The author runs `add_judge.py` on the host, once for each account.
   - The credentials go only into the Devpost testing instructions.
   - _Requirements: R6.3, R17.1, R20.5_
 
@@ -325,8 +325,8 @@ Rules for every task:
   - No real child appears.
   - _Requirements: R20.4, R15.4_
 - [ ] **7.3 Devpost testing instructions.**
-  - The judge URL, the credentials, the PIN, the session limits, the access end date, and the demo notice.
-  - The credentials appear there only.
+  - The judge URL, the credentials, the PIN, the session limits, the access end date, and the demo notice, for each hackathon: Twilio (Devpost) and, if submitted, Kiroween.
+  - Each login's credentials appear in its own instructions only.
   - _Requirements: R17.1, R17.8, R17.10_
 - [ ] **7.4 Final checks before making the repo public.**
   - The pre-commit check passes on the full history.

@@ -15,7 +15,7 @@ def test_repo_config_loads_and_is_unmeasured():
     c = cfg.load()
     assert c.timing.app["max_reply_chars"] == 160
     assert all(s == "unmeasured" for s in c.timing.status.values())
-    assert c.judges["session_minutes"] == 5
+    assert c.judges["twilio"]["session_minutes"] == 5
     assert c.guardian["lane1"]["harm_review_status"] == "unreviewed"
 
 
@@ -100,12 +100,59 @@ def test_guardian_requires_exactly_two_lane2_categories():
         cfg.parse_guardian(bad)
 
 
-def test_judge_access_until_needs_offset():
-    j = tomllib.loads((cfg.CONFIG_DIR / "judges.toml").read_text(encoding="utf-8"))
-    j["access_until"] = "2027-02-16T17:00:00"
-    with pytest.raises(cfg.ConfigError, match="offset"):
+def _judges():
+    return tomllib.loads((cfg.CONFIG_DIR / "judges.toml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("account", ["twilio", "kiroween"])
+def test_judge_access_until_needs_offset(account):
+    j = _judges()
+    j[account]["access_until"] = "2027-02-16T17:00:00"
+    with pytest.raises(cfg.ConfigError, match=f"judges.{account}.*offset"):
         cfg.parse_judges(j)
 
+
+def test_two_judge_accounts_with_their_own_cutoffs_and_caps():
+    j = cfg.load().judges
+    assert set(j) == {"twilio", "kiroween"}
+    assert j["twilio"]["access_until"].isoformat() == "2027-02-16T17:00:00-08:00"
+    assert j["kiroween"]["access_until"].isoformat() == "2027-01-29T17:00:00-08:00"
+    assert j["kiroween"]["access_until"] < j["twilio"]["access_until"]
+    assert j["twilio"]["window_usd_cap"] == 15.0  # approved (Q18)
+    assert j["kiroween"]["window_usd_cap"] > 0 and j["kiroween"]["window_usd_cap"] != j["twilio"]["window_usd_cap"]
+
+
+@pytest.mark.parametrize("missing", ["twilio", "kiroween"])
+def test_both_judge_accounts_are_required(missing):
+    j = _judges()
+    del j[missing]
+    with pytest.raises(cfg.ConfigError, match="exactly the accounts"):
+        cfg.parse_judges(j)
+
+
+def test_a_third_judge_account_is_refused():
+    j = _judges()
+    j["extra"] = dict(j["twilio"])
+    with pytest.raises(cfg.ConfigError, match="exactly the accounts"):
+        cfg.parse_judges(j)
+
+
+@pytest.mark.parametrize("account", ["twilio", "kiroween"])
+@pytest.mark.parametrize("key,value", [("session_minutes", 0), ("sessions_per_hour", -1), ("cr_minutes_per_day", 2.5),
+                                       ("pin_max_failures", True), ("window_usd_cap", 0), ("window_usd_cap", "15"),
+                                       ("hackathon", "")])
+def test_judge_limits_are_validated_per_account(account, key, value):
+    j = _judges()
+    j[account][key] = value
+    with pytest.raises(cfg.ConfigError, match=f"judges.{account}"):
+        cfg.parse_judges(j)
+
+
+def test_judge_config_holds_no_credentials():
+    lines = (cfg.CONFIG_DIR / "judges.toml").read_text(encoding="utf-8").lower().splitlines()
+    text = "\n".join(ln for ln in lines if not ln.lstrip().startswith("#"))  # values only; comments may say "password"
+    for word in ("password", "pin_hash", "username", "secret"):
+        assert word not in text
 
 def test_secret_presence_reports_booleans_only():
     env = {"TWILIO_AUTH_TOKEN": "super-secret-value", "MODEL_API_KEY": "  "}

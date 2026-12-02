@@ -28,6 +28,6 @@ __pycache__/
 node_modules/
 .next/
 
-# Local-only: workspace files hold absolute local paths; the hook log is runtime output
+# Local-only: workspace files hold absolute local paths.
+# Nothing under .kiro/ is ignored: Kiroween requires /.kiro at the repo root, and .kiro/hook-runs.log is committed evidence.
 *.code-workspace
-.kiro/hook-runs.log
