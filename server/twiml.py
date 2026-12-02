@@ -6,7 +6,7 @@ Three builders, and no TwiML is built anywhere else (a grep test enforces it):
   goodbye_and_hangup(url=None)  <Play> (when a clip URL is given) then <Hangup/>
 
 Output is built with ElementTree, so every value is escaped and nothing is concatenated into
-markup. Every input is validated first. Never emitted: Dial, Conference, Enqueue, Stream, Record,
+markup. Every input is validated first. `profanityFilter`, `partialPrompts`, and `partialPromptOnHangup` are hard-coded "false" here and are\nnever read from config. Never emitted: Dial, Conference, Enqueue, Stream, Record,
 Gather, Refer, `intelligenceService`, recording attributes, `profanityFilter="true"`, or
 `partialPrompts="true"`.
 """
@@ -79,6 +79,7 @@ def connect_relay(ref: str, *, app_url: str, greeting: str, voice: str, language
         "interruptSensitivity": str(cr["interruptSensitivity"]),
         "speechTimeout": str(cr["speechTimeout"]),
         "partialPrompts": "false",
+        "partialPromptOnHangup": "false",
         "profanityFilter": "false",
         "echoPromptFiltering": _bool(bool(cr["echoPromptFiltering"])),
         "reportInputDuringAgentSpeech": str(cr["reportInputDuringAgentSpeech"]),

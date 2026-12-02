@@ -17,7 +17,7 @@ ALLOWED_TAGS = {"Response", "Connect", "ConversationRelay", "Parameter", "Play",
 FORBIDDEN_TAGS = {"Dial", "Conference", "Enqueue", "Stream", "Record", "Gather", "Refer", "Say", "Redirect",
                   "Sip", "Client", "Number", "Queue", "Pay", "Start", "Stop", "Siprec", "Room"}
 RELAY_ATTRS = {"url", "welcomeGreeting", "ttsProvider", "voice", "language", "interruptible", "interruptSensitivity",
-               "speechTimeout", "partialPrompts", "profanityFilter", "echoPromptFiltering",
+               "speechTimeout", "partialPrompts", "partialPromptOnHangup", "profanityFilter", "echoPromptFiltering",
                "reportInputDuringAgentSpeech", "events", "applicationReconnect"}
 
 
@@ -65,6 +65,7 @@ def test_connect_relay_shape_and_required_attributes():
     assert set(relay.attrib) == RELAY_ATTRS
     assert relay.attrib["profanityFilter"] == "false"
     assert relay.attrib["partialPrompts"] == "false"
+    assert relay.attrib["partialPromptOnHangup"] == "false"
     assert relay.attrib["url"] == "wss://storybell.example.test/relay"
     assert relay.attrib["ttsProvider"] == "ElevenLabs"
     assert relay.attrib["events"] == "speaker-events"
@@ -87,7 +88,7 @@ def test_timing_values_come_from_config():
 def test_profanity_filter_is_never_true_even_if_config_says_so():
     # The builder does not read profanityFilter or partialPrompts from config at all.
     src = (ROOT / "server" / "twiml.py").read_text(encoding="utf-8")
-    assert not re.search(r'cr\["(profanityFilter|partialPrompts)"\]', src)
+    assert not re.search(r'cr\["(profanityFilter|partialPrompts|partialPromptOnHangup)"\]', src)
 
 
 def test_goodbye_documents():
@@ -189,3 +190,11 @@ def test_grep_catches_a_violation(violation):
 
 def test_grep_allows_reading_a_response():
     assert not CONSTRUCTION.search('if "<ConversationRelay" not in v.text: fail()')
+
+def test_hard_coded_attributes_ignore_config_even_if_config_tries():
+    t = cfg.load().timing
+    sneaky = cfg.Timing(cr={**t.cr, "profanityFilter": True, "partialPrompts": True, "partialPromptOnHangup": True},
+                        app=t.app, status=t.status)
+    relay = ET.fromstring(relay_xml(timing=sneaky)).find("Connect/ConversationRelay")
+    assert (relay.attrib["profanityFilter"], relay.attrib["partialPrompts"],
+            relay.attrib["partialPromptOnHangup"]) == ("false", "false", "false")

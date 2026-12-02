@@ -114,3 +114,29 @@ def test_secret_presence_reports_booleans_only():
     assert report["MODEL_API_KEY"] is False
     assert all(isinstance(v, bool) for v in report.values())
     assert "super-secret-value" not in repr(report)
+
+
+@pytest.mark.parametrize("value", [600, 601, 800, 4999, 5000])
+def test_speech_timeout_accepts_documented_range_inclusive(value):
+    """Twilio docs (checked by the author 2026-12-02): milliseconds, 'auto' or an integer 600 to 5000."""
+    d = _timing()
+    d["cr"]["speechTimeout"]["value"] = value
+    d["app"]["final_after_off_ms"]["value"] = 5001  # must exceed speechTimeout
+    d["app"]["thinking_budget_ms"]["value"] = 20000
+    assert cfg.parse_timing(d).cr["speechTimeout"] == value
+
+
+@pytest.mark.parametrize("value", [0, 599, 5001, -800, 800.5, "800", "AUTO", True, None, [800]])
+def test_speech_timeout_rejects_everything_else(value):
+    d = _timing()
+    d["cr"]["speechTimeout"]["value"] = value
+    with pytest.raises(cfg.ConfigError, match="speechTimeout"):
+        cfg.parse_timing(d)
+
+
+def test_speech_timeout_auto_is_accepted_when_final_after_off_exceeds_3000():
+    d = _timing()
+    d["cr"]["speechTimeout"]["value"] = "auto"
+    d["app"]["final_after_off_ms"]["value"] = 3001
+    d["app"]["thinking_budget_ms"]["value"] = 20000
+    assert cfg.parse_timing(d).speech_timeout_ms() == 3000

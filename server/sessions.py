@@ -149,6 +149,20 @@ class SessionStore:
             raise SessionStoreError(type(e).__name__) from None
         return Session(*row) if row else None
 
+    def get_by_call_sid(self, call_sid: str) -> Session | None:
+        """Look up the session a Twilio call belongs to (used by the connect-action and status callbacks)."""
+        if not isinstance(call_sid, str) or not call_sid:
+            return None
+        try:
+            c = self._conn()
+            try:
+                row = c.execute(f"SELECT {_COLUMNS} FROM sessions WHERE call_sid=?", (call_sid,)).fetchone()
+            finally:
+                c.close()
+        except sqlite3.Error as e:
+            raise SessionStoreError(type(e).__name__) from None
+        return Session(*row) if row else None
+
     def count_active(self) -> int:
         try:
             c = self._conn()

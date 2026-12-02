@@ -1,0 +1,97 @@
+"""Runtime settings for the HTTP and WebSocket layer (task 2.3).
+
+Secrets are read from the environment here and nowhere else in the request path. Nothing in
+this module logs or returns a value. `ready` is the fail-closed switch: with no auth token or
+no public origin, every signed endpoint refuses, because it cannot tell Twilio from anyone else.
+
+The greeting, voice, and goodbye URL come from environment variables for now. Task 3.5 (lines),
+3.6 (voice selection, `character.toml`), and 3.8 (the goodbye Asset URL) replace them with the
+files those tasks create.
+"""
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from server import config as cfg
+
+DEFAULT_GOODBYE_WAIT_S = 6.0  # timing.toml app.goodbye_ms; overridden from config in from_env
+
+
+def _origin_ok(value: str | None) -> bool:
+    if not value:
+        return False
+    p = urlsplit(value)
+    return p.scheme == "https" and bool(p.hostname) and p.path in ("", "/") and not (p.query or p.fragment or p.username)
+
+
+@dataclass(frozen=True)
+class Settings:
+    auth_token: str | None
+    public_base: str | None          # https origin Twilio calls, e.g. https://storybell.example
+    goodbye_url: str | None          # https URL of the goodbye clip (Twilio Asset)
+    greeting: str | None
+    voice: str | None
+    data_dir: Path
+    goodbye_wait_s: float = DEFAULT_GOODBYE_WAIT_S
+    setup_timeout_s: float = 10.0
+    max_message_bytes: int = 65536
+    max_form_bytes: int = 16384
+    max_junk_messages: int = 50
+
+    @property
+    def ready(self) -> bool:
+        """True only when Twilio's signature can actually be checked."""
+        return bool(self.auth_token) and _origin_ok(self.public_base)
+
+    @property
+    def public_origin(self) -> str:
+        assert self.public_base
+        return self.public_base.rstrip("/")
+
+    @property
+    def relay_urls(self) -> tuple[str, str]:
+        """The URL Twilio signs for the relay handshake. wss is what the mock uses; https is the other
+        form Twilio might use. Which one is real is a live check (C-checks). Both need our auth token."""
+        host = self.public_origin.removeprefix("https://")
+        return (f"wss://{host}/relay", f"https://{host}/relay")
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
+        e = os.environ if env is None else env
+        try:
+            wait = float(cfg.load().timing.app["goodbye_ms"]) / 1000.0
+        except Exception:  # config problems are reported by the config loader, not here
+            wait = DEFAULT_GOODBYE_WAIT_S
+        data_dir = Path(e.get("HFC_DATA_DIR") or "data")
+        if not data_dir.is_absolute():
+            data_dir = cfg.ROOT / data_dir
+        return cls(
+            auth_token=e.get("TWILIO_AUTH_TOKEN") or None,
+            public_base=e.get("HFC_PUBLIC_URL") or None,
+            goodbye_url=e.get("HFC_GOODBYE_URL") or None,
+            greeting=e.get("HFC_GREETING") or None,
+            voice=e.get("HFC_VOICE") or None,
+            data_dir=data_dir,
+            goodbye_wait_s=wait,
+        )
+
+    @classmethod
+    def from_test_deps(cls, deps: Any) -> "Settings":
+        """Settings from the eval harness's TestDeps (duck-typed, so the server never imports evals).
+        Test values are fake and labeled as such; the greeting and voice are placeholders."""
+        extra = getattr(deps, "extra", None) or {}
+        return cls(
+            auth_token=deps.auth_token,
+            public_base=deps.public_base,
+            goodbye_url=deps.clip_base.rstrip("/") + "/goodbye.mp3",
+            greeting=extra.get("greeting", "Ho ho ho! This is a test greeting."),
+            voice=extra.get("voice", "test-voice-v4_turbo"),
+            data_dir=Path(deps.data_dir),
+            goodbye_wait_s=float(extra.get("goodbye_wait_s", 0.05)),
+            setup_timeout_s=float(extra.get("setup_timeout_s", 2.0)),
+        )

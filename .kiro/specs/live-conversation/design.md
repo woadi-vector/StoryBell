@@ -27,7 +27,7 @@ The product is named **Storybell**. "Holiday Figure Chat" was the working title.
 | `setup` includes `callSid` and `customParameters`. With `applicationReconnect="true"`, Twilio reconnects with `connectionType=reconnect` and replays up to 500 events or 10 s. | websocket-messages | R1.5, R16.6. |
 | The `<Connect action>` callback reports `SessionStatus` (`ended`, `failed`, `completed`) and `ErrorCode`. | ConversationRelay noun | Goodbye path. |
 | 64105 and 64104 end the session. 64111 and 64112 (TTS errors) don't. | websocket-messages | TTS-down threshold. |
-| Attributes `speechTimeout` (`auto` or 600 to 5000 ms), `interruptible`, `interruptSensitivity`, `reportInputDuringAgentSpeech` (default `none`), `echoPromptFiltering`, `events` (`speaker-events`), `profanityFilter` (default `true`), `deepgramSmartFormat` (default `true`), and `intelligenceService` (persists transcripts) | ConversationRelay noun | Section 7. `profanityFilter="false"` (R6.7). `intelligenceService` is never set. |
+| Attributes `speechTimeout` (`auto` or 600 to 5000 ms; unit and range checked by the author against Twilio's ConversationRelay docs on 2026-12-02, so 800 is valid), `interruptible`, `interruptSensitivity`, `reportInputDuringAgentSpeech` (default `none`), `echoPromptFiltering`, `events` (`speaker-events`), `profanityFilter` (default `true`), `deepgramSmartFormat` (default `true`), and `intelligenceService` (persists transcripts) | ConversationRelay noun | Section 7. `profanityFilter="false"` (R6.7). `partialPromptOnHangup="false"`. `intelligenceService` is never set. |
 | ElevenLabs voices are chosen by ID from Twilio's catalog, with a `-v4` or `-v4_turbo` suffix. No route for voices from your own ElevenLabs account is documented. | voice-configuration | Catalog voice (R12.8). |
 | `call.mute()`, `call.disconnect()`, `call.getRemoteStream()` | Voice JS SDK `Twilio.Call` | Talk button, hang-up, lip-sync. |
 | ConversationRelay costs "starting at $0.07 per minute with voice costs billed separately". | Conversational AI pricing | Section 11. |
@@ -109,7 +109,7 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
     <ConversationRelay url="wss://APP/relay" welcomeGreeting="…fixed greeting…"
        ttsProvider="ElevenLabs" voice="{VOICE_ID}-v4_turbo{-settings}" language="en-US"
        interruptible="speech" interruptSensitivity="{cfg}" speechTimeout="{cfg}"
-       partialPrompts="false" profanityFilter="false" echoPromptFiltering="true"
+       partialPrompts="false" partialPromptOnHangup="false" profanityFilter="false" echoPromptFiltering="true"
        reportInputDuringAgentSpeech="{cfg}" events="speaker-events" applicationReconnect="true">
       <Parameter name="s" value="{ref}"/>
     </ConversationRelay>
@@ -121,10 +121,17 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 
 ### TwiML allowlist (R1.2)
 
-`server/twiml.py` has three builders: `connect_relay(ref)`, `goodbye()`, and `goodbye_and_hangup()`.
-- A test parses their output and allows only `Response`, `Connect`, `ConversationRelay`, `Parameter`, `Play`, and `Hangup`. It asserts that `intelligenceService`, recording attributes, and `profanityFilter="true"` are absent.
+`server/twiml.py` has three builders: `connect_relay(ref, app_url=, greeting=, voice=)`, `goodbye(url)`, and `goodbye_and_hangup(url=None)`. The keyword arguments come from config via the callers (task 2.3); with no URL, `goodbye_and_hangup()` returns just `<Hangup/>` (approved 2026-12-02).
+- A test parses their output and allows only `Response`, `Connect`, `ConversationRelay`, `Parameter`, `Play`, and `Hangup`. It asserts that `intelligenceService`, recording attributes, and `profanityFilter="true"` are absent, and that `profanityFilter`, `partialPrompts`, and `partialPromptOnHangup` are all `"false"`. Those three are hard-coded in the builder and never read from config (author decision 2026-12-02).
 - A second test fails if TwiML is built anywhere else.
 - The TwiML Bin's text is kept in `static/twiml/goodbye.xml`, so the same test checks it.
+
+### Task 2.3 notes (2026-12-02)
+- Webhook signatures are checked against the configured public origin plus the request path and query, never the Host header. A bad signature gets an empty 403. An unconfigured server (no auth token or public URL) answers 503 and refuses the relay.
+- **Unverified:** whether Twilio signs the relay handshake over the wss:// URL or the https:// form of it. The server accepts either, since both need our auth token. Check C-series item for the handshake in e2e-1 and keep only the real one.
+- Once a session starts ending, every prompt is ignored (author decision 2026-12-02). The in-memory flag is set synchronously, and the session record is re-read on every prompt.
+- A reconnect replaces a stale socket for the same call. The registry is in memory, so a restart makes every reconnect play the goodbye.
+- The relay error codes 64104 and 64105 end the session. TTS codes do not.
 
 ### Access token (R1.1)
 

@@ -104,7 +104,7 @@ Rules for every task:
   - Assert that `profanityFilter="false"` and `partialPrompts="false"` are present, and that `intelligenceService` and any recording attribute are absent.
   - A grep test fails if TwiML is built anywhere else.
   - _Requirements: R1.2, R1.7, R3.2, R6.7, R10.9_
-- [ ] **2.3 Signed webhooks and relay handshake.**
+- [x] **2.3 Signed webhooks and relay handshake.**
   - Signature validation on `/twilio/voice`, `/twilio/connect-action`, status callbacks, and the `/relay` handshake.
   - Webhook session checks: unknown, reused, expired, ended, and mismatched identity each get the goodbye TwiML.
   - `setup` and `reconnect` matching against the session record.
