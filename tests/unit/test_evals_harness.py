@@ -24,6 +24,14 @@ def test_live_mode_refused_without_flags_and_until_task_3_4(capsys):
     assert "REFUSED" in out
 
 
+def test_button_steps_are_the_wire_values_not_yaml_booleans():
+    from evals.cases_schema import load_cases
+    for case in load_cases():
+        for step in case.get("steps") or []:
+            if "btn" in step:
+                assert step["btn"] in ("on", "off"), case["id"]
+
+
 def test_clip_kind_parsing():
     assert clip_kind("https://a/clips/santa/v1/lane1_redirect_harm__2.mp3") == "lane1_redirect_harm"
     assert clip_kind("https://a/clips/santa/v1/silence_150ms.mp3") == "silence_150ms"

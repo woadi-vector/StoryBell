@@ -12,8 +12,12 @@ only to test the logging itself without writing a fake line into the real eviden
   .venv\Scripts\python.exe tests\run_fast.py              manual run
   .venv\Scripts\python.exe tests\run_fast.py --from-hook  run by the Kiro save hook (reads hook JSON on stdin)
 
-Phase 1 note: the mock eval suite is expected to report cases NOT MET until Phase 2 builds the
-server. The evidence line records that as "mock-evals: not met" without failing the other suites.
+Two modes (author decision 2026-12-03):
+  --smoke     what the save hook runs: pytest, the offline proofs, and the 5-case mock smoke set
+              (evidence key "mock-smoke"). Finishes well inside the hook's 300 s timeout.
+  (default)   by hand: pytest, the offline proofs, and the full mock eval suite (evidence key "mock-evals").
+              This is the number Gate G1 uses; `python -m evals.run --mode mock` runs the same suite alone.
+Mock eval results are reported but do not fail the run until Gate G1 (task 2.13).
 """
 from __future__ import annotations
 
@@ -104,7 +108,7 @@ def _summ_offline(code: int, out: str) -> str:
 
 
 def _summ_mock(code: int, out: str) -> str:
-    m = re.search(r"(\d+) of (\d+) cases met expectations \(MOCK\); (\d+) skipped", out)
+    m = re.search(r"(\d+) of (\d+) (?:smoke )?cases met expectations \(MOCK\); (\d+) skipped", out)
     if not m:
         return "FAIL (no summary)"
     met, ran, skipped = m.groups()
@@ -114,6 +118,9 @@ def _summ_mock(code: int, out: str) -> str:
 
 def main(argv: list[str]) -> int:
     from_hook = "--from-hook" in argv
+    # The save hook runs the smoke set so it finishes well inside its 300 s timeout. By hand, the full suite
+    # runs; that is the number Gate G1 uses (author decision 2026-12-03).
+    smoke = "--smoke" in argv
     saved = _relative(_find_path(_read_hook_stdin())) if from_hook else "-"
     with tempfile.TemporaryDirectory(prefix="hfc-fast-") as tmp:
         env = child_env(tmp)
@@ -122,8 +129,12 @@ def main(argv: list[str]) -> int:
         results["pytest"] = (code, _summ_pytest(code, out))
         code, out = _run(["-m", "evals.run", "--offline"], env)
         results["offline-proofs"] = (code, _summ_offline(code, out))
-        code, out = _run(["-m", "evals.run", "--mode", "mock"], env)
-        results["mock-evals"] = (code, _summ_mock(code, out))
+        if smoke:
+            code, out = _run(["-m", "evals.run", "--mode", "mock", "--smoke"], env, timeout=90)
+            results["mock-smoke"] = (code, _summ_mock(code, out))
+        else:
+            code, out = _run(["-m", "evals.run", "--mode", "mock"], env, timeout=900)
+            results["mock-evals"] = (code, _summ_mock(code, out))
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     line = f"{stamp} trigger={'hook' if from_hook else 'manual'} saved={saved} " + " ".join(
         f"{k}={v[1].replace(' ', '_')}" for k, v in results.items())

@@ -183,6 +183,18 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - First names are kept in memory for the session only (`AppState.session_options`), never in the session store, a log, or a response, and are dropped when the session ends.
 - The eval driver sets the flag for its own runs, and now opens `/ui` with no query string and sends the token as its first message (it still used the old `?token=` form, which the server refuses since the 2.4 follow-up).
 
+### Test commands: the save hook's smoke set and Gate G1 (author decision 2026-12-03)
+| Command | What it runs | Who runs it | Evidence |
+|---|---|---|---|
+| `.venv\Scripts\python.exe tests\run_fast.py --from-hook --smoke` | pytest, the offline checker proofs, and a 5-case mock smoke set (one case each for normal play, redaction, Lane 1, Lane 2, Lane 3) | The Kiro save hook, on saves under `server/`, `characters/`, `evals/` | A `trigger=hook` line in `.kiro/hook-runs.log` with `mock-smoke=...` |
+| `.venv\Scripts\python.exe tests\run_fast.py` | pytest, the offline proofs, and the full mock eval suite (every case) | By hand | A `trigger=manual` line with `mock-evals=...` |
+| `.venv\Scripts\python.exe -m evals.run --mode mock` | The full mock eval suite alone | By hand; **this is Gate G1** | "N of M cases met expectations (MOCK)" |
+
+The smoke set is a quick check that the pipeline is wired. It is not Gate G1, and its numbers are never reported as G1.
+- While the pipeline is incomplete, a case fails fast: the server logs `turn` / `no_handler` (content-free) when a finished Turn has no pipeline, and the driver stops waiting at once, with the harness error "server not ready: no Turn pipeline".
+- The driver now waits for the call to be live (the page receives `idle` when the call starts) before its first step, and for `listening` after a button press before it speaks, as a real page and child would.
+- **Found while doing this (a task 1.8 harness bug):** YAML reads `btn: on` and `btn: off` as booleans, so the driver had been sending `{"t":"btn","v":true}`, which the UI channel rejects as a schema violation. No eval case could ever press the button. Case loading now maps them to `"on"` and `"off"` and refuses anything else. Because of this, the earlier "2 of 43 met" had passed vacuously; `no-pressure-goodbye` now also requires a spoken reply, so silence cannot pass it.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

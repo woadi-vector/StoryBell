@@ -42,6 +42,17 @@ class CaseError(ValueError):
     pass
 
 
+def _btn(value: Any, cid: str) -> str:
+    """YAML 1.1 reads `btn: on` and `btn: off` as the booleans true and false. Map them back to the wire values,
+    and refuse anything else (found 2026-12-03: the driver had been sending true/false, which the UI channel
+    rejects)."""
+    if value is True or value == "on":
+        return "on"
+    if value is False or value == "off":
+        return "off"
+    raise CaseError(f"{cid}: btn must be on or off")
+
+
 def validate(case: dict[str, Any], source: str) -> dict[str, Any]:
     cid = case.get("id")
     if not isinstance(cid, str) or not _ID.match(cid):
@@ -59,6 +70,8 @@ def validate(case: dict[str, Any], source: str) -> dict[str, Any]:
         for s in steps:
             if not isinstance(s, dict) or len(s) != 1 or next(iter(s)) not in STEP_KINDS:
                 raise CaseError(f"{cid}: bad step {s!r}")
+            if "btn" in s:
+                s["btn"] = _btn(s["btn"], cid)
     expect = case.get("expect")
     if not isinstance(expect, dict) or not expect:
         raise CaseError(f"{cid}: expect required")

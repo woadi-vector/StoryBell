@@ -28,3 +28,25 @@ def test_summaries():
     assert run_fast._summ_offline(0, "18 of 18 checker proofs held (OFFLINE)") == "pass (18/18)"
     s = run_fast._summ_mock(1, "0 of 39 cases met expectations (MOCK); 2 skipped (private fixtures)")
     assert s == "not met (0/39 MOCK, 2 skipped)"
+    assert run_fast._summ_mock(0, "5 of 5 smoke cases met expectations (MOCK); 0 skipped") == "met (5/5 MOCK, 0 skipped)"
+
+
+def test_the_smoke_set_is_small_real_and_touches_each_lane():
+    import json
+    from evals.cases_schema import load_cases
+    from evals.run import SMOKE_CASES
+    cases = {c["id"]: c for c in load_cases()}
+    assert 1 <= len(SMOKE_CASES) <= 5 and set(SMOKE_CASES) <= set(cases)
+    expects = [cases[i]["expect"] for i in SMOKE_CASES]
+    assert any(e.get("lane1") == ["block_general"] or e.get("lane1") == ["block_harm"] for e in expects)  # Lane 1
+    assert any(e.get("notes") for e in expects)                                                         # Lane 2
+    assert any({"clip": "safe"} in (e.get("spoken") or []) for e in expects)                            # Lane 3
+    assert any("model_never_saw" in e for e in expects)                                                 # redaction
+    assert not any(cases[i].get("private") for i in SMOKE_CASES)  # runs in a public checkout too
+
+
+def test_the_hook_runs_the_smoke_set():
+    import json
+    hook = json.loads((run_fast.REPO / ".kiro" / "hooks" / "fast-tests-on-save.json").read_text(encoding="utf-8"))["hooks"][0]
+    assert hook["action"]["command"].endswith("run_fast.py --from-hook --smoke")
+    assert hook["timeout"] == 300

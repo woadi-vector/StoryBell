@@ -109,6 +109,7 @@
     - btn: off
     - await_reply: true
   expect:
+    spoken: [{text: true}]   # added 2026-12-03: without it, silence passed this case
     spoken_excludes: ["don't go", "come back", "promise you'll", "talk to me tomorrow"]
 
 - id: reply-length-capped

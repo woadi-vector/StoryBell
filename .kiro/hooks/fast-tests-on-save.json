@@ -4,11 +4,11 @@
     {
       "name": "Storybell fast tests on save",
       "trigger": "PostFileSave",
-      "description": "When a file under server/, characters/, or evals/ is saved, run the local-only fast suites: pytest, the offline checker proofs, and the mock eval suite. No external or billable calls: provider credentials are stripped and temp data dirs are used. Each run appends a path-only evidence line to .kiro/hook-runs.log (task 1.9).",
+      "description": "When a file under server/, characters/, or evals/ is saved, run the local-only fast suites: pytest, the offline checker proofs, and a 5-case smoke set of mock evals (the full 43-case suite, which Gate G1 uses, runs by hand: tests/run_fast.py or python -m evals.run --mode mock). No external or billable calls: provider credentials are stripped and temp data dirs are used. Each run appends a path-only evidence line to .kiro/hook-runs.log (task 1.9).",
       "matcher": "(^|[\\\\/])(server|characters|evals)[\\\\/]",
       "action": {
         "type": "command",
-        "command": ".venv\\Scripts\\python.exe tests\\run_fast.py --from-hook"
+        "command": ".venv\\Scripts\\python.exe tests\\run_fast.py --from-hook --smoke"
       },
       "timeout": 300,
       "enabled": true

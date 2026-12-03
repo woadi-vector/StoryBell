@@ -155,6 +155,8 @@ class AppState:
             timers=TurnTimers(self.settings.final_after_off_s, self.settings.max_turn_s),
             emit=emit, on_turn=bind(h.on_turn), on_empty_turn=bind(h.on_empty_turn),
             on_tap_barge_in=bind(h.on_tap_barge_in))
+        # Tell the page the call is live, so it knows the button now works (and the eval harness knows when to start).
+        asyncio.ensure_future(self.push_state(ref, "idle"))
         return live
 
     async def push_state(self, ref: str, state: str) -> None:

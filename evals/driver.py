@@ -84,7 +84,24 @@ async def _ui_reader(ws, states: list[str]) -> None:
         pass
 
 
-async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observation) -> None:
+def _no_handler(capture: "_Capture | None", since: int) -> bool:
+    """True once the server logs that a finished Turn had no pipeline to go to (the build is incomplete)."""
+    if capture is None:
+        return False
+    return any(r.get("event") == "turn" and r.get("outcome") == "no_handler" for r in capture.records[since:])
+
+
+async def _wait(pred, timeout: float) -> bool:
+    end = asyncio.get_running_loop().time() + timeout
+    while asyncio.get_running_loop().time() < end:
+        if pred():
+            return True
+        await asyncio.sleep(0.02)
+    return False
+
+
+async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observation,
+                 capture: "_Capture | None" = None) -> None:
     cfg = case.get("config") or {}
     async with httpx.AsyncClient(base_url=base, timeout=5.0) as http:
         r = await http.post("/api/test/session", json={"first_names": cfg.get("first_names", []),
@@ -108,6 +125,10 @@ async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observati
                       auth_token=deps.auth_token)
     await relay.connect()
     await relay.setup(call_sid=call_sid, session_ref=sess["ref"], identity=sess["identity"])
+    # Start only once the call is live: the page gets "idle" when it authenticates and again when the call starts.
+    # A real page cannot press the button before the call connects.
+    if not await _wait(lambda: len(obs.ui_states) >= 2, 3.0):
+        obs.harness_errors.append("server not ready: call never became live")
     counts: dict[str, int] = {}
 
     def mark(label: str) -> None:
@@ -117,9 +138,15 @@ async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observati
 
     for step in case["steps"]:
         kind, arg = next(iter(step.items()))
+        if obs.harness_errors:
+            break
         if kind == "btn":
             mark(f"btn_{arg}")
+            seen = len(obs.ui_states)
             await ui.send(json.dumps({"t": "btn", "v": arg}))
+            if arg == "on":
+                # The child speaks after the button responds. Twilio's final transcripts also arrive well after.
+                await _wait(lambda: "listening" in obs.ui_states[seen:], 2.0)
         elif kind == "say":
             await relay.prompt(str(arg))
         elif kind == "interrupt":
@@ -135,11 +162,18 @@ async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observati
         elif kind == "wait":
             await asyncio.sleep(float(arg))
         elif kind == "await_reply":
+            # Wait for Santa's reply, up to 8 s. Fail fast if the server reports it has no pipeline for the Turn.
+            since = len(capture.records) if capture else 0
             deadline = asyncio.get_running_loop().time() + 8.0
             while asyncio.get_running_loop().time() < deadline:
-                m = await relay.next_message(timeout=0.5)
+                m = await relay.next_message(timeout=0.2)
                 if m and (m.get("type") == "play" or (m.get("type") == "text" and m.get("last"))):
                     break
+                if _no_handler(capture, since):
+                    obs.harness_errors.append("server not ready: no Turn pipeline")
+                    break
+            if obs.harness_errors:
+                break
         elif kind == "mark":
             mark(str(arg))
     await asyncio.sleep(0.2)
@@ -178,7 +212,7 @@ def run_case(case: dict[str, Any]) -> Observation:
                 return obs
             with serve(app) as base:
                 try:
-                    asyncio.run(_drive(base, case, deps, obs))
+                    asyncio.run(_drive(base, case, deps, obs, capture))
                 except (OSError, websockets.WebSocketException, httpx.HTTPError, KeyError) as e:
                     obs.harness_errors.append(f"server not ready: {type(e).__name__}")
     finally:

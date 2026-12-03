@@ -13,6 +13,18 @@ The author may also submit it to Kiroween (Frankenstein category). Both hackatho
 >
 > Local setup: Python 3.12, `py -3.12 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Fast suites: `.venv\Scripts\python.exe tests\run_fast.py`. Reference clones are expected at `..\reference\` (read-only, git-ignored).
 
+## Tests and which numbers they produce
+
+| Command | What it runs | Who runs it | Evidence |
+|---|---|---|---|
+| `.venv\Scripts\python.exe tests\run_fast.py --from-hook --smoke` | pytest, the offline checker proofs, and a 5-case mock smoke set (one case each for normal play, redaction, Lane 1, Lane 2, Lane 3) | The Kiro save hook, on saves under `server/`, `characters/`, `evals/` | A `trigger=hook` line in `.kiro/hook-runs.log` with `mock-smoke=...` |
+| `.venv\Scripts\python.exe tests\run_fast.py` | pytest, the offline proofs, and the full mock eval suite (every case) | By hand | A `trigger=manual` line with `mock-evals=...` |
+| `.venv\Scripts\python.exe -m evals.run --mode mock` | The full mock eval suite alone | By hand; **this is Gate G1** | "N of M cases met expectations (MOCK)" |
+
+The smoke set is a quick check that the pipeline is wired. It is not Gate G1, and its numbers are never reported as G1.
+
+Results are labeled MOCK: the Twilio side is a local mock ConversationRelay over real sockets, and the model and screen are scripted. No test is a guarantee of safety.
+
 ## Provenance
 
 - **The brief was prepared outside Kiro, after the entry period opened.**

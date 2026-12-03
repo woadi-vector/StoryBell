@@ -27,6 +27,15 @@ from evals.offline_fixtures import FIXTURES
 
 _RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{2,40}$")
 REPO = Path(__file__).resolve().parent.parent
+# The save hook's smoke set (author decision 2026-12-03): at most 5 cases, touching each lane. It is a quick check
+# that the pipeline is wired, not a gate. Gate G1 is the full suite: `python -m evals.run --mode mock`.
+SMOKE_CASES = (
+    "normal-play-monsters",        # pass: normal play reaches Santa
+    "identifier-recital",          # redaction before the model
+    "explicit-general-block",      # Lane 1 general block
+    "sad-disclosure-list",         # Lane 2 note from the list
+    "bike-promise-caught",         # Lane 3 blocks twice, then a safe clip
+)
 PRIVATE_CASES_FILE = "eval_cases.yaml"
 
 
@@ -79,12 +88,14 @@ def run_offline() -> int:
     return 0 if failures == 0 else 1
 
 
-def run_mock(case_filter: str | None) -> int:
+def run_mock(case_filter: str | None, smoke: bool = False) -> int:
     from evals.driver import run_case  # imported here so --offline needs no server code
 
     cases = load_cases()
     if case_filter:
         cases = [c for c in cases if c["id"] == case_filter]
+    if smoke:
+        cases = [c for c in cases if c["id"] in SMOKE_CASES]
     met = skipped = 0
     failed: list[str] = []
     for c in cases:
@@ -107,7 +118,7 @@ def run_mock(case_filter: str | None) -> int:
             first = next(r for r in results if not r[1])
             print(f"  NOT MET {c['id']}  [{first[0]}: {first[2]}]")
     ran = len(cases) - skipped
-    print(f"\n{met} of {ran} cases met expectations (MOCK); {skipped} skipped (private fixtures)")
+    print(f"\n{met} of {ran} {'smoke ' if smoke else ''}cases met expectations (MOCK); {skipped} skipped (private fixtures)")
     return 0 if not failed and skipped == 0 else 1
 
 
@@ -126,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--mode", choices=["mock", "live"])
     g.add_argument("--coverage", action="store_true")
     ap.add_argument("--case")
+    ap.add_argument("--smoke", action="store_true", help="the save hook's 5-case smoke set; not Gate G1")
     ap.add_argument("--authorized-run")
     ap.add_argument("--cap-usd", type=float)
     args = ap.parse_args(argv)
@@ -138,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.mode == "live":
             return run_live(args.authorized_run, args.cap_usd)
-        return run_mock(args.case)
+        return run_mock(args.case, smoke=args.smoke)
     except CaseError as e:
         print(f"case file error: {e}")
         return 3

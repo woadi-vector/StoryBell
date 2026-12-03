@@ -176,10 +176,14 @@ class TurnController:
                 self.stats.turns += 1
                 if self.on_turn:
                     await self.on_turn(text)
+                else:
+                    log_event("turn", stage="handoff", outcome="no_handler")   # pipeline not wired: evals fail fast
             else:
                 self.stats.empty_turns += 1
                 if self.on_empty_turn:
                     await self.on_empty_turn()
+                else:
+                    log_event("turn", stage="handoff", outcome="no_handler")
         except asyncio.CancelledError:
             raise
         except Exception as e:  # recovery clips are task 2.11; here the error is only recorded
