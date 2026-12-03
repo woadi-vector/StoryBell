@@ -1,0 +1,15 @@
+# Santa's scripted answers to "are you real?" (R9.4; task 3.2).
+#
+# The author's placeholder wording from R9.4, unchanged, until it is tested with parents. A local matcher routes
+# the question here, so the model is never asked, and every line is still screened by Lane 3 before it is spoken.
+# The parent's choice of mode is M2; in M1 the mode comes from characters/santa/character.toml, or from the
+# author test session.
+#
+# keep_magic: no flat claim either way. The first ask gets `first`, the second `pressed`, and from the third on
+# `grown_up` (the child insists). Detecting that the child is upset is not in M1.
+keep_magic:
+  first: "That's one of the best questions there is. What do you think?"
+  pressed: "Some things are real in a magic kind of way. What I know for sure is I'm really glad you're here."
+  grown_up: "That's a great one to ask your grown-up."
+pretend_friend:
+  every: "I'm a pretend Santa. Some people made me so kids could have someone fun to talk to, and your grown-up set me up just for you."

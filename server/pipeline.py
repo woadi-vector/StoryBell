@@ -111,6 +111,25 @@ class Pipeline:
             return
         list_cat = st.lane2.scan(red.text)
 
+        # 2b. "Are you real?" never goes to the model (R9.4): the scripted line for this mode, still screened.
+        if persona.asks_if_real(red.text):
+            live.real_asks += 1
+            line = persona.real_line(real_mode, live.real_asks)
+            ctx = ReplyContext(real_mode=real_mode, redacted_originals=red.originals, first_names=names,
+                               max_reply_chars=st.settings.max_reply_chars)
+            verdict = await st.lane3.screen(line, ctx)
+            if not await st.write_note_for_turn(live, decide(l1, list_cat, [])):
+                return
+            if gen != live.reply_gen or live.ending:
+                return
+            if verdict.passed:
+                log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome="real_line", count=live.real_asks)
+                await send_guard.send_screened(live.ws, verdict.screened, preemptible=True)
+            else:
+                log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome="safe_clip")
+                await self._play(live, "safe", gen=gen)
+            return
+
         # 3. The model sees redacted text with first names replaced (R5.7), and the persona's rules.
         child_text = replace_first_names(red.text, names)
         live.history.append({"role": "user", "content": child_text})

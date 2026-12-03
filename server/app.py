@@ -21,6 +21,7 @@ from starlette.routing import Route, WebSocketRoute
 
 from server import config as cfg
 from server import api, relay, ui_channel, webhooks
+from server import persona
 from server.pipeline import Pipeline
 from server.guardian.lane1 import load_lane1
 from server.guardian.lane2 import load_lane2
@@ -61,6 +62,10 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
     lane1 = load_lane1(guardian, private_dir=settings.guardian_private_dir, live=settings.live)
     lane2 = load_lane2(guardian)
     check_note_config(guardian.get("notes", {}), guardian.get("lane2", {}).get("labels", {}))  # fail closed (R7.6)
+    character = persona.load_character()          # fail closed: a bad character file stops startup (task 3.2)
+    persona.load_real_lines()
+    if test_deps is None:
+        object.__setattr__(settings, "real_mode", character.real_mode)
     # Model and Lane 3 screen. Test and eval servers bring their scripted mocks; otherwise the mock is the only
     # provider until task 3.4, and any other MODEL_PROVIDER is refused here (task 3.3).
     model = ModelAdapter(make_provider(test_model=getattr(test_deps, "model", None)),

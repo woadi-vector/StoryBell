@@ -14,6 +14,7 @@ dependencies = [
   "httpx==0.29.0",
   "PyYAML==6.0.4",
   "python-multipart==0.0.34",
+  "tzdata==2026.6",   # IANA time zones for zoneinfo on Windows (task 3.2); Linux hosts have them already
 ]
 
 [project.optional-dependencies]

@@ -42,3 +42,8 @@
 2026-12-03T17:49:24Z trigger=manual saved=- pytest=FAIL_(808_passed,_1_failed) offline-proofs=pass_(19/19) mock-evals=not_met_(40/43_MOCK,_0_skipped)
 2026-12-03T17:53:49Z trigger=manual saved=- pytest=pass_(809_passed,_0_failed) offline-proofs=pass_(19/19) mock-evals=not_met_(40/43_MOCK,_0_skipped)
 2026-12-03T18:21:26Z trigger=manual saved=- pytest=pass_(847_passed,_0_failed) offline-proofs=pass_(19/19) mock-evals=not_met_(40/43_MOCK,_0_skipped)
+2026-12-03T18:25:01Z trigger=hook saved=characters/santa/real_mode.yaml pytest=pass_(847_passed,_0_failed) offline-proofs=pass_(19/19) mock-smoke=met_(5/5_MOCK,_0_skipped)
+2026-12-03T18:25:03Z trigger=hook saved=characters/santa/character.toml pytest=pass_(847_passed,_0_failed) offline-proofs=pass_(19/19) mock-smoke=met_(5/5_MOCK,_0_skipped)
+2026-12-03T18:27:44Z trigger=hook saved=server/persona.py pytest=pass_(847_passed,_0_failed) offline-proofs=pass_(19/19) mock-smoke=met_(5/5_MOCK,_0_skipped)
+2026-12-03T18:36:46Z trigger=manual saved=- pytest=pass_(895_passed,_0_failed) offline-proofs=pass_(19/19) mock-evals=met_(43/43_MOCK,_0_skipped)
+2026-12-03T18:38:12Z trigger=manual saved=- pytest=pass_(895_passed,_0_failed) offline-proofs=pass_(19/19) mock-evals=met_(43/43_MOCK,_0_skipped)

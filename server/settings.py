@@ -55,7 +55,7 @@ class Settings:
     model_timeout_s: float = 5.0        # timing.app.model_ms
     thinking_budget_s: float = 11.5     # timing.app.thinking_budget_ms: a regeneration starts only if it fits
     max_reply_chars: int = 160          # timing.app.max_reply_chars
-    real_mode: str = "keep_magic"       # R9.4; parent choice is M2, M1 sets it in config
+    real_mode: str = "keep_magic"       # R9.4; parent choice is M2; from characters/santa/character.toml
     author_test_secret: str | None = None   # HFC_AUTHOR_TEST_SECRET, for the test-mode route (task 2.12a)
     session_issue_ttl_s: float = 120.0  # timing.app.session_issue_ttl_s
 

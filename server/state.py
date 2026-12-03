@@ -55,6 +55,7 @@ class LiveSession:
     end_cause: str | None = None
     ignored_prompts: int = 0
     reply_gen: int = 0             # bumped per Turn and on barge-in; a reply is sent only if its number is current
+    real_asks: int = 0             # "are you real?" asks this session, for the keep-magic escalation (R9.4)
     history: list = field(default_factory=list)   # redacted, names replaced, this session and process only
     generation: int = 0            # bumped on every attach, so a replaced socket can tell it was replaced
 

@@ -213,6 +213,11 @@ The smoke set is a quick check that the pipeline is wired. It is not Gate G1, an
 - **Enums only:** `note_written` carries exactly `note_category`; `end` carries exactly `handoffData` `{"cause": <END_CAUSES>}`, and the send guard refuses any other content there.
 - **Contract fixes for the eval observation:** the note store also logs `note_written` with an enum `note_category`, and `end` carries `handoffData` `{"cause": "<enum>"}`; the send guard allows nothing else in `handoffData`.
 
+### Task 3.2 notes (2026-12-03)
+- **Date header (R9.6):** `persona.now_header()` gives today's weekday and date in the character's time zone (`characters/santa/character.toml`: `America/Los_Angeles`) and the days until December 25, rolling to next year after Christmas, and says "Today is Christmas" on the day. It goes into the system prompt with an instruction to use the facts, never guess, and say numbers the way a person would ("eleven more sleeps"), per `character-voice.md`. `zoneinfo` needs the `tzdata` package on Windows; it is pinned (`tzdata==2026.6`), the one new dependency.
+- **"Are you real?" (R9.4):** a local matcher (`persona.asks_if_real`) recognizes the question in common forms ("are you real", "are you a real Santa", "is Santa real", "are you a robot") and leaves ordinary uses of "real" alone. It runs after redaction and Lane 1, so a blocked Turn is still blocked; the Lane 2 list still runs, so a sad phrase in the same Turn still writes its note. The model is never called. The scripted line comes from `characters/santa/real_mode.yaml` (the author's R9.4 placeholder wording, unchanged), and is still screened by Lane 3 before it is spoken; if it failed, a safe clip would play. Keep-magic escalates within a session: first ask, then "pressed", then "ask your grown-up" from the third ask on. Detecting that the child is upset is not in M1.
+- **Mode:** `real_mode` comes from `character.toml` (default `keep_magic`); the author test session can set it per session, which the eval cases use.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

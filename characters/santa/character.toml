@@ -1,0 +1,12 @@
+# Santa: frozen character settings (design 6.5). Task 3.2 sets the date and mode fields. Task 3.6 adds the voice
+# ID, model suffix, and voice settings; tasks 3.7 and 4.2 add the clip-set and avatar hashes.
+
+# The date header (R9.6): the persona is told today's date in this time zone and the days until the holiday, and
+# never guesses either.
+time_zone = "America/Los_Angeles"
+holiday_name = "Christmas"
+holiday_month = 12
+holiday_day = 25
+
+# R9.4: "keep_magic" or "pretend_friend". Parent choice is M2.
+real_mode = "keep_magic"

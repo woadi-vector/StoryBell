@@ -213,7 +213,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - No child name or parent notes appear in M1 prompts.
   - Update the ledger: `character-voice.md` steering becomes Used.
   - _Requirements: R9.1 to R9.8, R12.9_
-- [ ] **3.2 Date header and "are you real?" lines.**
+- [x] **3.2 Date header and "are you real?" lines.**
   - `persona.now_header()` gives the date in the configured time zone and the days until December 25, adapting the date-header pattern from the author's private assistant project.
   - A local matcher routes "are you real?" questions to the scripted lines for both modes, set by config.
   - Eval cases cover both modes.

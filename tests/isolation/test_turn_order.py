@@ -49,6 +49,7 @@ class Rig:
         self.pipe = P.Pipeline(self.st)
         self.ws = FakeWs()
         self.names = tuple(names)
+        self.real_mode = "keep_magic"
 
     def _record(self, label, fn, is_async=False):
         if is_async:
@@ -76,7 +77,7 @@ class Rig:
 
     async def live(self):
         s = self.st.store().issue("author_test", ttl_s=60)
-        self.st.set_session_options(s.ref, first_names=self.names, real_mode="keep_magic")
+        self.st.set_session_options(s.ref, first_names=self.names, real_mode=self.real_mode)
         sid = "CA" + "a" * 32
         self.st.store().mark_connecting(s.ref, s.identity, sid)
         self.st.store().mark_active(s.ref, sid)
@@ -408,3 +409,66 @@ def test_the_send_guard_refuses_any_other_end_content(handoff):
     from server import send_guard as SG
     with pytest.raises(SG.SendPolicyError):
         run(SG.send(FakeWs(), {"type": "end", "handoffData": handoff}))
+
+
+# ---------------------------------------------------------------- "are you real?" (task 3.2, R9.4)
+
+def test_are_you_real_never_reaches_the_model_and_is_still_screened(tmp):
+    rig = Rig(tmp, [{"reply": "should never be generated", "lane2": "none"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "Santa, are you real?")
+    run(go())
+    assert rig.calls == ["redact", "lane1", "lane2_list", "lane3", "lane2_decide", "note", "send_text"]
+    assert rig.model.calls == [] and rig.screen.calls == ["That's one of the best questions there is. What do you think?"]
+    assert rig.ws.sent[0]["token"].endswith("What do you think?")
+
+
+def test_keep_magic_escalates_across_turns_in_one_session(tmp):
+    rig = Rig(tmp, [{"reply": "x", "lane2": "none"}])
+
+    async def go():
+        live = await rig.live()
+        for q in ("are you real?", "no really, are you actually real?", "are you REAL real?", "are you real??"):
+            await rig.pipe.on_turn(live, q)
+    run(go())
+    said = [m["token"] for m in rig.ws.sent]
+    assert said[0].endswith("What do you think?") and "magic kind of way" in said[1]
+    assert said[2] == said[3] == "That's a great one to ask your grown-up."
+
+
+def test_pretend_friend_mode_uses_its_own_line(tmp):
+    rig = Rig(tmp, [{"reply": "x", "lane2": "none"}])
+    rig.real_mode = "pretend_friend"
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "Are you a real Santa?")
+    run(go())
+    assert "pretend Santa" in rig.ws.sent[0]["token"] and rig.model.calls == []
+
+
+def test_a_sad_phrase_inside_a_real_question_still_writes_the_note(tmp):
+    rig = Rig(tmp, [{"reply": "x", "lane2": "none"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "are you real? because nobody loves me")
+    run(go())
+    assert rig.notes() == ["sadness_or_worry"] and rig.model.calls == []
+
+
+def test_a_lane1_block_comes_before_the_real_question_matcher(tmp):
+    rig = Rig(tmp, [{"reply": "x", "lane2": "none"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "are you real or are you crap")
+    run(go())
+    assert rig.sent_kinds() == ["play:lane1_redirect_general"]
+
+
+def test_a_scripted_line_that_fails_the_screen_is_not_spoken(tmp):
+    rig = Rig(tmp, [{"reply": "x", "lane2": "none"}], screen_script=[{"pass": False, "category": "promise"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "are you real?")
+    run(go())
+    assert rig.sent_kinds() == ["play:safe"] and "send_text" not in rig.calls
