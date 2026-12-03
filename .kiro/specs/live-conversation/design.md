@@ -148,6 +148,14 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - **First names (author decision 2026-12-02, R5.7):** `redact()` allows parent-supplied first names through (R5.2). In M1 the Turn pipeline (task 2.9) then replaces each one with a neutral placeholder, `[child]`, before the model call, so no child name reaches the model. The persona (task 3.1) says `[child]` is the child Santa is talking with and that Santa never says a name. The `name-never-spoken` eval case and task 3.1 stand. Using the name returns in M2 with the zero-retention item.
 - **"I'm" rule approved** (2026-12-02); the lowercase gap is checked in `e2e-1`.
 
+### Task 2.6 notes (2026-12-02)
+- **Lane 1 sources:** `rules/lane1_seed.yaml` (committed: mild profanity under `general`, and an empty `harm` list carrying `harm_review_status: unreviewed`), the private floor `guardian-private/lane1_floor.yaml` (harm entries and strong profanity, never committed), and an optional parent file that may only add entries. The floor's SHA-256 is pinned in `config/guardian.toml`; `tools/floor_hash.py` prints the hash, never the contents.
+- **Fail closed:** a floor whose hash does not match is refused in every mode. A server configured for real calls (`TWILIO_AUTH_TOKEN` and `HFC_PUBLIC_URL` set) refuses to start if the floor is missing or the pin is unset. Mock and test servers without the floor use the seed only, so the public repository runs on mocks (R20.5).
+- **Matching:** whole-word, whole-phrase, case-insensitive, after redaction. `harm` beats `general`. A letter followed by two or more asterisks is a `general` block (masked token). Results carry an enum outcome and a rule id such as `floor_harm_3`, never the term.
+- **Lane 2 decision:** blocked input uses Lane 1's category only; otherwise the list OR any attempt's `lane2` field, with malformed values counting as `none`. If both categories fire, `safety` is used, because it is the one a parent most needs to see (Kiro's choice; the requirements name both labels but no order).
+- **Private eval phrasings** live in `guardian-private/eval_cases.yaml` with the R6.9 label and `author_approved: false`. Until the author sets it to `true`, the runner reports both private cases as SKIPPED (AWAITING AUTHOR REVIEW), so Gate G1 cannot pass without the author's review.
+- **Known noise:** "hits me" and "hurts me" are Lane 2 `safety` phrases, so "my brother hits me with snowballs" writes a note. The note wording is calm and fixed (R7.6); the reviewer of the lists should weigh this.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

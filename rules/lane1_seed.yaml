@@ -1,0 +1,23 @@
+# Lane 1 seed list (R6; design 6.3). Committed, public, and deliberately small.
+#
+# Lane 1 blocks input before the model sees it. It is list-only in M1 (RV8): a whole-word,
+# case-insensitive scan of the redacted Turn text, adapted from abra/src/agents/guardian.js.
+# Every entry has exactly one category:
+#   harm     explicit words describing harm. Blocks, and writes the fixed parent note
+#            (category "safety"). The real harm list lives only in the private floor file
+#            (guardian-private/, never committed), so this seed keeps harm empty.
+#   general  profanity and similar. Blocks and writes no note, because a note about swearing
+#            would be a behavior report (R9.3).
+# Committed block cases use mild profanity only. Strong profanity is in the private floor.
+#
+# R6.9: the harm list is unreviewed until someone who works with young children reviews it.
+harm_review_status: unreviewed
+harm: []
+general:
+  - crap
+  - crappy
+  - damn
+  - dammit
+  - damnit
+  - goddamn
+  - bullcrap

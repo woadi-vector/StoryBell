@@ -47,6 +47,8 @@ class Settings:
     ui_auth_timeout_s: float = 2.0      # author decision 2026-12-02: the token must arrive within 2 s
     final_after_off_s: float = 1.5      # timing.app.final_after_off_ms
     max_turn_s: float = 30.0            # timing.app.max_turn_ms
+    guardian_private_dir: Path | None = None   # HFC_GUARDIAN_PRIVATE_DIR; holds the private Lane 1 floor
+    live: bool = False                  # configured for real Twilio calls: the private floor is mandatory
 
     @property
     def ready(self) -> bool:
@@ -77,9 +79,13 @@ class Settings:
         data_dir = Path(e.get("HFC_DATA_DIR") or "data")
         if not data_dir.is_absolute():
             data_dir = cfg.ROOT / data_dir
+        private_dir = Path(e.get("HFC_GUARDIAN_PRIVATE_DIR") or "guardian-private")
+        if not private_dir.is_absolute():
+            private_dir = cfg.ROOT / private_dir
+        auth, public = e.get("TWILIO_AUTH_TOKEN") or None, e.get("HFC_PUBLIC_URL") or None
         return cls(
-            auth_token=e.get("TWILIO_AUTH_TOKEN") or None,
-            public_base=e.get("HFC_PUBLIC_URL") or None,
+            auth_token=auth,
+            public_base=public,
             goodbye_url=e.get("HFC_GOODBYE_URL") or None,
             greeting=e.get("HFC_GREETING") or None,
             voice=e.get("HFC_VOICE") or None,
@@ -89,6 +95,8 @@ class Settings:
             ui_token_ttl_s=int(app["ui_token_ttl_s"]),
             final_after_off_s=float(app["final_after_off_ms"]) / 1000.0,
             max_turn_s=float(app["max_turn_ms"]) / 1000.0,
+            guardian_private_dir=private_dir,
+            live=bool(auth) and _origin_ok(public),
         )
 
     @classmethod
@@ -109,4 +117,6 @@ class Settings:
             ui_auth_timeout_s=float(extra.get("ui_auth_timeout_s", 2.0)),
             final_after_off_s=float(extra.get("final_after_off_s", 0.15)),
             max_turn_s=float(extra.get("max_turn_s", 5.0)),
+            guardian_private_dir=Path(extra["guardian_private_dir"]) if extra.get("guardian_private_dir") else None,
+            live=False,  # test and eval servers are never live, even with a fake auth token
         )

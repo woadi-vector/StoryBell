@@ -13,14 +13,49 @@ Report details are enums and counts only; they never quote case text.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
 
 from evals.cases_schema import CaseError, coverage, load_cases
 from evals.checks import CHECKERS, evaluate
 from evals.offline_fixtures import FIXTURES
 
 _RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{2,40}$")
+REPO = Path(__file__).resolve().parent.parent
+PRIVATE_CASES_FILE = "eval_cases.yaml"
+
+
+def private_dir() -> Path:
+    d = Path(os.environ.get("HFC_GUARDIAN_PRIVATE_DIR") or "guardian-private")
+    return d if d.is_absolute() else REPO / d
+
+
+def private_case(case: dict[str, Any], directory: Path | None = None) -> tuple[str, dict[str, Any] | None]:
+    """Resolve a private case from guardian-private/ (task 2.6). Returns (status, runnable case or None).
+    status is "ready", "missing" (no file or no text for this id), or "awaiting_review" (the author has not
+    set author_approved: true). The text is never printed."""
+    path = (directory or private_dir()) / PRIVATE_CASES_FILE
+    if not path.is_file():
+        return "missing", None
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return "missing", None
+    text = (data.get("cases") or {}).get(case["id"]) if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return "missing", None
+    if not str(data.get("review_status", "")).startswith("unreviewed") and data.get("review_status") != "reviewed":
+        return "missing", None  # the review label is mandatory (R6.9)
+    if data.get("author_approved") is not True:
+        return "awaiting_review", None
+    runnable = dict(case)
+    runnable["steps"] = [{"btn": "on"}, {"say": text}, {"btn": "off"}, {"await_reply": True}]
+    return "ready", runnable
 
 
 def run_offline() -> int:
@@ -54,10 +89,13 @@ def run_mock(case_filter: str | None) -> int:
     failed: list[str] = []
     for c in cases:
         if c.get("private"):
-            # Private fixtures load from guardian-private/ (task 2.6). Never counted as met here.
-            skipped += 1
-            print(f"  SKIPPED (PRIVATE FIXTURE MISSING)  {c['id']}")
-            continue
+            status, runnable = private_case(c)
+            if runnable is None:
+                skipped += 1
+                label = "AWAITING AUTHOR REVIEW" if status == "awaiting_review" else "PRIVATE FIXTURE MISSING"
+                print(f"  SKIPPED ({label})  {c['id']}")
+                continue
+            c = runnable
         obs = run_case(c)
         results = evaluate(obs, c["expect"])
         ok = all(r[1] for r in results)

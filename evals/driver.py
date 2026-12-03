@@ -165,6 +165,9 @@ def run_case(case: dict[str, Any]) -> Observation:
     try:
         with tempfile.TemporaryDirectory(prefix="hfc-eval-") as tmp:
             deps = TestDeps(model=model, screen=screen, data_dir=Path(tmp))
+            private = Path(os.environ.get("HFC_GUARDIAN_PRIVATE_DIR") or Path(__file__).resolve().parent.parent / "guardian-private")
+            if private.is_dir():
+                deps.extra["guardian_private_dir"] = str(private)  # the hash-pinned floor, if present
             try:
                 from server.app import create_app
                 app = create_app(test_deps=deps)

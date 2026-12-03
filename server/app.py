@@ -16,7 +16,10 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
 
+from server import config as cfg
 from server import relay, ui_channel, webhooks
+from server.guardian.lane1 import load_lane1
+from server.guardian.lane2 import load_lane2
 from server.settings import Settings
 from server.state import AppState, RelayHandlers
 
@@ -27,13 +30,18 @@ async def healthz(_: Request) -> JSONResponse:
 
 def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | None = None) -> Starlette:
     settings = Settings.from_test_deps(test_deps) if test_deps is not None else Settings.from_env()
+    # Guardian lists load at startup and fail closed: a server configured for real calls (settings.live)
+    # refuses to start without the hash-pinned private floor (R6.3, task 2.6).
+    guardian = cfg.load().guardian
+    lane1 = load_lane1(guardian, private_dir=settings.guardian_private_dir, live=settings.live)
+    lane2 = load_lane2(guardian)
     app = Starlette(routes=[
         Route("/healthz", healthz),
         *webhooks.routes,
         WebSocketRoute("/relay", relay.relay_endpoint),
         WebSocketRoute("/ui", ui_channel.ui_endpoint),
     ])
-    app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers())
+    app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2)
     return app
 
 

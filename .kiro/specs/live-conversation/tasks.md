@@ -123,7 +123,7 @@ Rules for every task:
   - Hypothesis property tests, adapted from `deadline/tests/test_properties.py`, are grouped as REDACTION, FALSE POSITIVES, and INTEGRITY, labeled "simulated STT; not real recognition", with fictional data only.
   - Update the ledger: property-based tests become Used after their first run.
   - _Requirements: R5.1, R5.2, R5.3, R5.6_
-- [ ] **2.6 Guardian Lanes 1 and 2.**
+- [x] **2.6 Guardian Lanes 1 and 2.**
   - Lane 1: the list lives in config (`rules/lane1_seed.yaml`, plus the hash-pinned private floor file). The live server refuses to start without the floor file, or if its hash doesn't match.
   - Each entry has exactly one category, `harm` or `general`. The `harm` list header carries `review_status: unreviewed`.
   - Lane 1 uses a whole-word seed scan, adapted from `abra/src/agents/guardian.js`, and treats masked tokens as `general` blocks.

@@ -11,6 +11,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from server.guardian.lane1 import Lane1
+from server.guardian.lane2 import Lane2List
 from server.logging import log_event
 from server.sessions import SessionStore, SessionStoreError
 from server.settings import Settings
@@ -103,6 +105,8 @@ class AppState:
     settings: Settings
     handlers: RelayHandlers = field(default_factory=RelayHandlers)
     registry: Registry = field(default_factory=Registry)
+    lane1: Lane1 | None = None
+    lane2: Lane2List | None = None
     _store: SessionStore | None = None
 
     def store(self) -> SessionStore:

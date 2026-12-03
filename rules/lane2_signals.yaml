@@ -1,0 +1,28 @@
+# Lane 2 signal list, the floor (R7.11 to R7.13; design 6.3a). Committed and public.
+#
+# Lane 2 never blocks and never questions the child. On input that passed Lane 1, a match here
+# (OR a non-"none" lane2 field from the reply model) writes a private template note for the
+# parent, labeled with the category. Phrases are matched whole-word and case-insensitively.
+#
+# Starting point: abra/config/guardian_blocklist.json flag_to_parent_signals, with two changes
+# (author decisions O1 and O2):
+#   - three categories folded into two: distress -> sadness_or_worry; harm_indicators and
+#     unsafe_situation -> safety;
+#   - secret phrases removed ("don't tell mom"): at Christmas they are usually gift surprises.
+#     The loader refuses any entry that looks like a secret request.
+#
+# This list catches only these phrasings. Other ways of saying the same thing reach a note only
+# through the model field. Neither is a monitoring or diagnostic system.
+sadness_or_worry:
+  - nobody loves me
+  - i want to disappear
+  - i'm scared all the time
+  - i wish i wasn't here
+safety:
+  - hits me
+  - hurts me
+  - left a mark
+  - i'm not allowed to eat
+  - home alone all night
+  - the man at the door
+  - we don't have any food
