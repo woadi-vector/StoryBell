@@ -20,7 +20,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
 
 from server import config as cfg
-from server import relay, ui_channel, webhooks
+from server import api, relay, ui_channel, webhooks
 from server.guardian.lane1 import load_lane1
 from server.guardian.lane2 import load_lane2
 from server.notes import NoteStoreError, check_note_config, purge_forever
@@ -74,6 +74,7 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
         Route("/healthz", healthz),
         Route("/alertz", alertz),
         *webhooks.routes,
+        *api.routes(),   # POST /api/test/session exists only when HFC_ENABLE_TEST_MINTING is "true" (task 2.12a)
         WebSocketRoute("/relay", relay.relay_endpoint),
         WebSocketRoute("/ui", ui_channel.ui_endpoint),
     ])

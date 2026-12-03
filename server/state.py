@@ -116,12 +116,20 @@ class AppState:
     guardian_cfg: dict[str, Any] | None = None
     _store: SessionStore | None = None
     _notes: NoteStore | None = None
+    _options: dict[str, dict[str, Any]] = field(default_factory=dict)   # per-session, in memory only
 
     def store(self) -> SessionStore:
         """Opened on first use. Raises SessionStoreError, and callers refuse the request (fail closed)."""
         if self._store is None:
             self._store = SessionStore(self.settings.data_dir / "sessions.db")
         return self._store
+
+    def set_session_options(self, ref: str, *, first_names: tuple[str, ...], real_mode: str) -> None:
+        """Per-session settings from the issuing path. First names are child data: memory only, this process only."""
+        self._options[ref] = {"first_names": tuple(first_names), "real_mode": real_mode}
+
+    def session_options(self, ref: str) -> dict[str, Any]:
+        return self._options.get(ref, {"first_names": (), "real_mode": self.settings.real_mode})
 
     def notes(self) -> NoteStore:
         """Opened on first use, in the data directory. No route serves it (R7.7). Raises NoteStoreError."""
@@ -186,6 +194,7 @@ class AppState:
             return False
         finally:
             self.registry.release(ref)
+            self._options.pop(ref, None)
 
     def alerts(self) -> AlertLog:
         return AlertLog(self.settings.data_dir / "alerts.jsonl")

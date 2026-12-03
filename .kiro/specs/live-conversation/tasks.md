@@ -90,6 +90,17 @@ Rules for every task:
   - Report to the author.
   - _Requirements: R13_
 
+## Kiroween cut (approved by the author 2026-12-03)
+
+Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build: the gate pipeline passing Gate G1 over real local sockets with the mock ConversationRelay, labeled MOCK. Target: a finished submission by 1:00 PM PT on December 4, 2026 (deadline 2:00 PM PT). No live Twilio call is in scope.
+
+- **In, in order:** 2.12a, 3.3 (mock provider only), 2.9, 3.2, 2.11, 3.1, 2.13 (G1), then K1 to K3 below.
+- **Deferred to the Twilio build:** 2.10, 2.12, 3.4 to 3.8, Phase 4, Phase 5, 6.1, 6.2, and 7.1 to 7.4.
+- **Hard fallback:** if G1 is not met by 9:00 AM PT on December 4, feature work stops and the submission reports the honest count ("N of M cases met expectations (MOCK)") with the open items listed.
+- [ ] **K1 Public-repo prep.** README rewrite (MOCK status, how to run, architecture, how Kiro was used, known limits, the unreviewed harm list, both hackathons, the two versions), provenance with the Kiroween dates, disclosure of reused patterns, local paths removed, final scans (pre-commit check on all tracked files and every history object, secrets). The brief is published as is (author decision 2026-12-03). Tell the author before pushing to `origin`.
+- [ ] **K2 (optional) Scripted mock call trace for the video**, labeled MOCK.
+- [ ] **K3 Freeze.** Annotated tag `kiroween-submission` and branch `kiroween` on the exact submitted commit; `main` continues for Twilio. The Devpost link points to the frozen tree.
+
 ## Phase 2: The gate pipeline
 
 - [x] **2.1 Session records and Voice tokens.**
@@ -182,7 +193,7 @@ Rules for every task:
   - Each account's `access_until` cutoff is tested with a frozen clock, including that one expiring leaves the other working.
   - The judge account has no settings surface.
   - _Requirements: R17.1, R17.2, R17.8, R17.9, R17.11_
-- [ ] **2.12a Author test session route (test mode only).**
+- [x] **2.12a Author test session route (test mode only).**
   - `POST /api/test/session`, the R1.8 author test path that `evals/driver.py` uses: a Bearer author test secret, JSON `{first_names, real_mode}`, returning `{ref, identity, ui_token}`.
   - The route is registered only when a test-mode environment flag is set. It is labeled test in code, config, and logs, and issues the same restricted session and tokens as the judge path.
   - A test loads the production config and environment and asserts the route returns 404. Another asserts it cannot issue wider grants.

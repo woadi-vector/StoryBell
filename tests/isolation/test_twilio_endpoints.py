@@ -98,7 +98,7 @@ def running(*, auth_token: str | None = TEST_AUTH_TOKEN, **extra):
 
     with tempfile.TemporaryDirectory(prefix="hfc-t23-", ignore_cleanup_errors=True) as tmp:
         deps = SimpleNamespace(auth_token=auth_token, public_base=PUBLIC, data_dir=Path(tmp), clip_base=CLIP,
-                               extra=extra)
+                               author_test_secret="eval-author-secret-not-real", extra=extra)
         app = create_app(deps, relay_handlers=RelayHandlers(on_turn=on_turn, on_empty_turn=on_empty_turn))
         store = S.SessionStore(Path(tmp) / "sessions.db")
         with serve(app) as base:

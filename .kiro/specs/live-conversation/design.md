@@ -178,6 +178,11 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - **No sentence cap (author decision 2026-12-03).** The two-sentence cap is dropped from section 6.6. Only the 160-character cap applies, because short exclamations are natural for this character and length is what matters.
 - **Eval fixture fixed:** `reply-length-capped` was meant to start with an over-length reply, but its 15 repetitions of "Ho ho ho!" came to 149 characters, under the cap, so the case never tested it. It now has 20 repetitions (199 characters).
 
+### Task 2.12a notes (2026-12-03)
+- `POST /api/test/session` (`server/api.py`) is registered only when `HFC_ENABLE_TEST_MINTING` is exactly `true`; `.env.example` sets `false`, and a test loads the production config and gets 404 for every other value. It needs `Authorization: Bearer <HFC_AUTHOR_TEST_SECRET>` (at least 16 characters, constant-time compare), takes `{first_names, real_mode}`, and returns `{ref, identity, ui_token, test: true}`, plus a Voice token from `mint_voice_token` when Twilio credentials are configured. It issues an `author_test` session, the same restricted shape the judge path will use.
+- First names are kept in memory for the session only (`AppState.session_options`), never in the session store, a log, or a response, and are dropped when the session ends.
+- The eval driver sets the flag for its own runs, and now opens `/ui` with no query string and sends the token as its first message (it still used the old `?token=` form, which the server refuses since the 2.4 follow-up).
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

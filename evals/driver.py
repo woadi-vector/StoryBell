@@ -101,7 +101,8 @@ async def _drive(base: str, case: dict[str, Any], deps: TestDeps, obs: Observati
         obs.harness_errors.append(f"server not ready: /twilio/voice returned {v.status_code}")
         return
     ws_base = base.replace("http://", "ws://")
-    ui = await websockets.connect(f"{ws_base}/ui?token={sess['ui_token']}")
+    ui = await websockets.connect(f"{ws_base}/ui")   # no token in the URL (author decision 2026-12-02)
+    await ui.send(json.dumps({"t": "auth", "v": sess["ui_token"]}))
     ui_task = asyncio.create_task(_ui_reader(ui, obs.ui_states))
     relay = MockRelay(ws_url=f"{ws_base}/relay", signed_url=deps.public_base.replace("https://", "wss://") + "/relay",
                       auth_token=deps.auth_token)
@@ -162,6 +163,7 @@ def run_case(case: dict[str, Any]) -> Observation:
     old_level = root.level
     root.setLevel(logging.DEBUG)
     os.environ["HFC_LOG_STRICT"] = "1"
+    os.environ["HFC_ENABLE_TEST_MINTING"] = "true"   # the eval harness uses the test-mode route (task 2.12a)
     try:
         with tempfile.TemporaryDirectory(prefix="hfc-eval-") as tmp:
             deps = TestDeps(model=model, screen=screen, data_dir=Path(tmp))
@@ -183,6 +185,7 @@ def run_case(case: dict[str, Any]) -> Observation:
         root.removeHandler(capture)
         root.setLevel(old_level)
         os.environ.pop("HFC_LOG_STRICT", None)
+        os.environ.pop("HFC_ENABLE_TEST_MINTING", None)
         obs.model_inputs = model.all_input_text()
         obs.model_calls = len(model.calls)
         obs.log_records = capture.records

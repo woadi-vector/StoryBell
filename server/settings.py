@@ -54,6 +54,8 @@ class Settings:
     lane3_timeout_s: float = 2.0        # timing.app.lane3_ms
     max_reply_chars: int = 160          # timing.app.max_reply_chars
     real_mode: str = "keep_magic"       # R9.4; parent choice is M2, M1 sets it in config
+    author_test_secret: str | None = None   # HFC_AUTHOR_TEST_SECRET, for the test-mode route (task 2.12a)
+    session_issue_ttl_s: float = 120.0  # timing.app.session_issue_ttl_s
 
     @property
     def ready(self) -> bool:
@@ -110,6 +112,8 @@ class Settings:
             clip_base=(e.get("HFC_CLIP_BASE") or "").rstrip("/") or None,
             lane3_timeout_s=float(app["lane3_ms"]) / 1000.0,
             max_reply_chars=int(app["max_reply_chars"]),
+            author_test_secret=e.get("HFC_AUTHOR_TEST_SECRET") or None,
+            session_issue_ttl_s=float(app["session_issue_ttl_s"]),
         )
 
     @classmethod
@@ -135,4 +139,5 @@ class Settings:
             alert_token=extra.get("alert_token"),
             clip_base=deps.clip_base.rstrip("/"),
             lane3_timeout_s=float(extra.get("lane3_timeout_s", 0.5)),
+            author_test_secret=getattr(deps, "author_test_secret", None),
         )
