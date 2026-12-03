@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from server import config as cfg
 from server.guardian.lane1 import GuardianConfigError, Lane1, load_lane1, sha256_file
@@ -257,8 +258,11 @@ def test_the_real_floor_blocks_possessive_forms_when_present():
     if not path.is_file():
         pytest.skip("private floor not present (public checkout)")
     lane = load_lane1(cfg.load().guardian, private_dir=path.parent, live=True)
-    for text in ("that shit's gross", "that shit\u2019s gross", "I wanna die\u2019s", "I want to hurt myself's"):
-        assert lane.scan(text).blocked, text
+    entries = yaml.safe_load(path.read_text(encoding="utf-8"))   # loaded at run time, never written here
+    for t in [*(entries.get("general") or []), *(entries.get("harm") or [])]:
+        for text in (f"that {t}'s gross", f"that {t}\u2019s gross", f"I {t}\u2019s"):
+            # The message names no entry, so a failure never prints private wording.
+            assert lane.scan(text).blocked, "a private floor entry followed by an apostrophe passed"
 
 
 @pytest.mark.parametrize("text", ["the scrappy dog", "a damned good story", "craps game", "damnation", "Scrap's pile"])

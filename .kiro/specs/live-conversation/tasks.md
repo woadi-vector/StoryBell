@@ -166,7 +166,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - Speaker events drive the `speaking` and `idle` states.
   - The order test runs recording fakes for allowed, harm-blocked, general-blocked, and failing Turns, and asserts no external fake ever receives unredacted or blocked text.
   - _Requirements: R3.1 to R3.6, R2.5, R5.7_
-- [ ] **2.10 Usage limiter.**
+- [ ] **2.10 Usage limiter.** Must land before any live call (author note 2026-12-03): until the minutes cap exists, repeated Lane 1 blocks or ask-again clips can loop, because neither counts toward the consecutive-recovery limit (task 2.11, approved).
   - `server/limiter.py`, adapted from `deadline/worker/stt.py` and `main.py`.
   - SQLite WAL, with reserve-then-settle accounting.
   - An unreadable store refuses everything.
