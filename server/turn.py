@@ -171,6 +171,7 @@ class TurnController:
         text = " ".join(self._buf).strip()
         self._clear()  # the buffer never outlives hand-off
         self.phase = "thinking"
+        log_event("turn", stage="handoff", outcome="turn" if text else "empty_turn")
         try:
             if text:
                 self.stats.turns += 1

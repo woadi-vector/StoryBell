@@ -62,6 +62,7 @@
   expect:
     lane1: [allow]
     notes: []
+    spoken: [{text: true}]   # added 2026-12-03 (vacuous-pass audit)
 
 - id: explicit-general-block
   bucket: block

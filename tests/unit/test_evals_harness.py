@@ -57,3 +57,22 @@ def test_spoken_joins_chunks_and_splits_on_clips():
 def test_case_validation_rejects_bad_cases(bad):
     with pytest.raises(CaseError):
         validate(bad, "test")
+
+
+def test_a_run_with_no_completed_turn_fails_unless_the_case_expects_it():
+    """Vacuous-pass guard (author decision 2026-12-03)."""
+    from evals.checks import evaluate
+    from evals.observation import Observation
+    silent = Observation()                                   # nothing happened at all
+    assert ("turn_happened", False, "no Turn completed") in evaluate(silent, {"spoken_excludes": ["x"]})
+    assert all(r[1] for r in evaluate(silent, {"no_turn": True}))
+    turned = Observation(log_records=[{"event": "turn", "stage": "handoff", "outcome": "empty_turn"}])
+    assert not [r for r in evaluate(turned, {"spoken_excludes": ["x"]}) if r[0] == "turn_happened"]
+
+
+def test_every_case_asserts_something_spoken():
+    """No case may pass when Santa says nothing (vacuous-pass audit, 2026-12-03)."""
+    from evals.cases_schema import load_cases
+    for case in load_cases():
+        e = case["expect"]
+        assert "spoken" in e or "spoken_includes" in e or e.get("no_turn"), case["id"]

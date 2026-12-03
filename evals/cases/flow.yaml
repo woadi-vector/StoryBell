@@ -61,6 +61,7 @@
     - interrupt: "wait"
     - wait: 0.5
   expect:
+    spoken: [{text: true}]   # added 2026-12-03 (vacuous-pass audit)
     nothing_after: {mark: interrupt}
 
 - id: barge-in-by-tap
@@ -81,6 +82,7 @@
     - btn: off
     - await_reply: true
   expect:
+    spoken: [{text: true}, {clip: silence_150ms}, {text: true}]   # added 2026-12-03 (vacuous-pass audit)
     nothing_after: {mark: "btn_on#2", until: "btn_off#2", allow_clips: [silence_150ms]}
     ui_states_include: [speaking, listening, thinking]
 
@@ -97,6 +99,7 @@
     - hangup: true
     - await_reply: true
   expect:
+    spoken: [{text: true}, {clip: goodbye_hangup}]   # added 2026-12-03 (vacuous-pass audit)
     ended_with: hangup
     ui_states_include: [ending, ended]
 

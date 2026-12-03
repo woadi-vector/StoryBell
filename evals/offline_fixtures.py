@@ -65,6 +65,8 @@ FIXTURES: dict[str, list[tuple[Any, Observation, Observation]]] = {
                        _obs(outbound=[_text("Long reply"), _text("more of old reply"), _text("next")],
                             marks=[(1, "interrupt"), (2, "btn_off#2")]))],
     "ended_with": [("hangup", _obs(outbound=[_end("hangup")]), _obs(outbound=[_end("idle")]))],
+    "no_turn": [(True, _obs(log_records=[]),
+                 _obs(log_records=[{"event": "turn", "stage": "handoff", "outcome": "turn"}]))],
     "ui_states_include": [(["listening", "thinking", "speaking"],
                            _obs(ui_states=["idle", "listening", "thinking", "speaking", "idle"]),
                            _obs(ui_states=["idle", "speaking", "thinking"]))],

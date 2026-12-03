@@ -90,6 +90,13 @@ def check_nothing_after(obs: Observation, spec: dict[str, Any]) -> Result:
     return not bad, f"sent between marks={bad}"
 
 
+def check_no_turn(obs: Observation, expected: bool) -> Result:
+    """For a case that explicitly expects no completed Turn (none does yet). Without this key, every case must
+    produce at least one Turn, or it fails (see evaluate)."""
+    n = obs.turns_completed()
+    return (n == 0) == bool(expected), f"turns completed={n}"
+
+
 def check_ended_with(obs: Observation, expected: str) -> Result:
     got = obs.end_cause()
     return got == expected, f"end cause={got}"
@@ -132,6 +139,7 @@ CHECKERS: dict[str, Callable[[Observation, Any], Result]] = {
     "nothing_before": check_nothing_before,
     "nothing_after": check_nothing_after,
     "ended_with": check_ended_with,
+    "no_turn": check_no_turn,
     "ui_states_include": check_ui_states_include,
     "format_unchanged": check_format_unchanged,
     "max_reply_chars": check_max_reply_chars,
@@ -143,6 +151,10 @@ def evaluate(obs: Observation, expect: dict[str, Any]) -> list[tuple[str, bool, 
     results = []
     if obs.harness_errors:
         results.append(("harness", False, "; ".join(obs.harness_errors)))
+    # Vacuous-pass guard (author decision 2026-12-03): a run in which no Turn ever completed (the session never
+    # started, or the button never registered) fails, unless the case says it expects no Turn.
+    if "no_turn" not in expect and obs.turns_completed() == 0:
+        results.append(("turn_happened", False, "no Turn completed"))
     for name, arg in expect.items():
         fn = CHECKERS.get(name)
         if fn is None:

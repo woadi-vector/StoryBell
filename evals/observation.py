@@ -60,6 +60,11 @@ class Observation:
     def spoken_text(self) -> str:
         return "\n".join(s["text"] for s in self.spoken() if s["kind"] == "text")
 
+    def turns_completed(self) -> int:
+        """Turns the server finished (with words or empty). Content-free: counted from `turn`/`handoff` logs."""
+        return sum(1 for r in self.log_records if r.get("event") == "turn" and r.get("stage") == "handoff"
+                   and r.get("outcome") in ("turn", "empty_turn"))
+
     def lane1_outcomes(self) -> list[str]:
         return [r["lane1"] for r in self.log_records if r.get("event") == "turn_gates" and "lane1" in r]
 
