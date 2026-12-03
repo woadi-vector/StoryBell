@@ -6,16 +6,21 @@ A small, strict WebSocket between the child's page and the server.
   page -> server   {"t":"btn","v":"on|off"}   and   {"t":"hangup"}
 
 It carries enum state and control messages only: no transcript text, no reply text, no identifiers
-(R19.4). Every message is at most 64 bytes. Anything else (an unknown type, an extra key, a text
-value, a binary frame, an oversized frame) closes the socket. The token is an HMAC over the session
-ref and an expiry, bound to one session, and short-lived.
+(R19.4). Every message after authentication is at most 64 bytes. Anything else (an unknown type, an
+extra key, a text value, a binary frame, an oversized frame) closes the socket. The token is an HMAC
+over the session ref and an expiry, bound to one session, and short-lived.
 
-The token travels in the query string because browsers cannot set headers on a WebSocket. It is
-short-lived and single-session, it is never logged here, and third-party access logs are reduced to
-the logger name and level by the logging filter.
+Authentication (author decision 2026-12-02): the token is never in the URL. The page opens `/ui` with
+no query string, then sends `{"t":"auth","v":"<token>"}` as its first message. The server sends nothing
+until a valid token arrives, and closes the socket (1008) if none arrives within `ui_auth_timeout_s`
+(2 seconds). A URL with any query string is refused before the socket is accepted, so a token can never
+end up in an access log by mistake. The auth message is the only one allowed to exceed 64 bytes, up to
+`MAX_AUTH_BYTES`, because the token itself is longer than that. uvicorn still runs with
+`--no-access-log` as defense in depth (task 5.1).
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -31,6 +36,7 @@ from server.state import AppState
 from server.turn import MAX_UI_MESSAGE_BYTES, UI_STATES, state_message  # noqa: F401 (re-exported)
 
 MAX_MESSAGE_BYTES = MAX_UI_MESSAGE_BYTES
+MAX_AUTH_BYTES = 160
 _REF = re.compile(r"^[a-f0-9]{32}$")
 _TOKEN = re.compile(r"^([a-f0-9]{32})\.([0-9]{1,12})\.([a-f0-9]{64})$")
 MIN_SECRET_LEN = 16
@@ -94,6 +100,20 @@ def parse_client_message(frame: dict[str, Any]) -> tuple[str, str | None] | None
     return None
 
 
+def parse_auth_message(frame: dict[str, Any]) -> str | None:
+    """The first message: exactly {"t":"auth","v":"<token>"}. Returns the token string, or None."""
+    text = frame.get("text")
+    if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_AUTH_BYTES:
+        return None
+    try:
+        msg = json.loads(text)
+    except ValueError:
+        return None
+    if isinstance(msg, dict) and set(msg) == {"t", "v"} and msg["t"] == "auth" and isinstance(msg["v"], str):
+        return msg["v"]
+    return None
+
+
 # ---------------------------------------------------------------- endpoint
 
 async def _close(ws: WebSocket, code: int) -> None:
@@ -104,25 +124,45 @@ async def _close(ws: WebSocket, code: int) -> None:
         pass
 
 
-async def ui_endpoint(ws: WebSocket) -> None:
-    st: AppState = ws.app.state.hfc
-    ref = verify_ui_token(st.settings.ui_token_secret, ws.query_params.get("token"))
+async def _authenticate(ws: WebSocket, st: AppState) -> str | None:
+    """Wait for the auth message. Returns the session ref, or None after closing the socket."""
+    try:
+        frame = await asyncio.wait_for(ws.receive(), st.settings.ui_auth_timeout_s)
+    except asyncio.TimeoutError:
+        log_event("ui", stage="auth", outcome="timeout")
+        await _close(ws, 1008)
+        return None
+    if frame["type"] == "websocket.disconnect":
+        return None
+    ref = verify_ui_token(st.settings.ui_token_secret, parse_auth_message(frame))
     if ref is None:
-        log_event("ui", stage="handshake", outcome="bad_token")
-        await ws.close(code=1008)  # before accept: HTTP 403
-        return
+        log_event("ui", stage="auth", outcome="bad_token")
+        await _close(ws, 1008)
+        return None
     try:
         session = st.store().get(ref)
     except SessionStoreError as e:
-        log_event("ui", stage="handshake", outcome="store_error", error_type=type(e).__name__)
-        await ws.close(code=1013)
-        return
+        log_event("ui", stage="auth", outcome="store_error", error_type=type(e).__name__)
+        await _close(ws, 1013)
+        return None
     if session is None or session.state == "ended":
-        log_event("ui", stage="handshake", outcome="refused_session")
+        log_event("ui", stage="auth", outcome="refused_session")
+        await _close(ws, 1008)
+        return None
+    return ref
+
+
+async def ui_endpoint(ws: WebSocket) -> None:
+    st: AppState = ws.app.state.hfc
+    if ws.url.query or not st.settings.ui_ready:
+        # A query string could carry a token into a log. Refuse before accepting (HTTP 403).
+        log_event("ui", stage="handshake", outcome="refused" if ws.url.query else "not_configured")
         await ws.close(code=1008)
         return
-
     await ws.accept()
+    ref = await _authenticate(ws, st)
+    if ref is None:
+        return
     old = st.registry.attach_ui(ref, ws)
     if old is not None and old is not ws:
         await _close(old, 1000)  # one page per session

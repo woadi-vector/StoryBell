@@ -119,6 +119,7 @@ def test_two_judge_accounts_with_their_own_cutoffs_and_caps():
     assert j["kiroween"]["access_until"].isoformat() == "2027-01-29T13:00:00-08:00"  # Judging Period end, 1:00 PM PT
     assert j["kiroween"]["access_until"] < j["twilio"]["access_until"]
     assert j["twilio"]["window_usd_cap"] == 15.0  # approved (Q18)
+    assert j["twilio"]["cr_minutes_per_day"] == j["kiroween"]["cr_minutes_per_day"] == 30  # raised 2026-12-02
     assert j["kiroween"]["window_usd_cap"] > 0 and j["kiroween"]["window_usd_cap"] != j["twilio"]["window_usd_cap"]
 
 

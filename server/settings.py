@@ -44,6 +44,7 @@ class Settings:
     max_junk_messages: int = 50
     ui_token_secret: str | None = None
     ui_token_ttl_s: int = 120
+    ui_auth_timeout_s: float = 2.0      # author decision 2026-12-02: the token must arrive within 2 s
     final_after_off_s: float = 1.5      # timing.app.final_after_off_ms
     max_turn_s: float = 30.0            # timing.app.max_turn_ms
 
@@ -105,6 +106,7 @@ class Settings:
             goodbye_wait_s=float(extra.get("goodbye_wait_s", 0.05)),
             setup_timeout_s=float(extra.get("setup_timeout_s", 2.0)),
             ui_token_secret=extra.get("ui_token_secret", "test-ui-secret-not-real-0123456789"),
+            ui_auth_timeout_s=float(extra.get("ui_auth_timeout_s", 2.0)),
             final_after_off_s=float(extra.get("final_after_off_s", 0.15)),
             max_turn_s=float(extra.get("max_turn_s", 5.0)),
         )

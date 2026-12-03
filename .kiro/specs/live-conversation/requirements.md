@@ -47,7 +47,7 @@ Acceptance criteria:
 5. WHEN the relay socket opens, THE server SHALL accept the `setup` message only if its session parameter and `callSid` match a session in state `connecting`. OTHERWISE it SHALL play a goodbye clip and send `end`.
 6. A session SHALL carry at most one call. An ended session SHALL never reopen. A dropped call ends the session (R16.6).
 7. THE server SHALL NOT turn on call recording, media streams, Conversation Intelligence (`intelligenceService`), or any feature that adds a listener or stores the conversation. THE system SHALL provide no path for another human, including another child, to join or listen.
-8. IN M1, THE server SHALL provide an author-only test path for issuing sessions. It SHALL be labeled as test in code, config, and logs, require author-held credentials, and issue the same restricted tokens as R1.1. When the M2 parent flow exists, it SHALL be removed or gated behind a development flag that is off by default. A test SHALL assert that the test path cannot issue wider grants.
+8. IN M1, THE server SHALL provide an author-only test path for issuing sessions (`POST /api/test/session`). The route SHALL exist only when a test-mode environment flag is set, and a test SHALL load the production config and assert the route returns 404 (author decision 2026-12-02). It SHALL be labeled as test in code, config, and logs, require author-held credentials, and issue the same restricted tokens as R1.1. When the M2 parent flow exists, it SHALL be removed or gated behind a development flag that is off by default. A test SHALL assert that the test path cannot issue wider grants.
 9. Twilio credentials (account SID, auth token, API key secret) SHALL stay on the server and never reach the client.
 
 ### R2. Talk button, hang-up, and states
@@ -284,12 +284,13 @@ Acceptance criteria:
 2. Starting a session SHALL require the PIN after login. The PIN stands in for the parent's start gate.
 3. Each judge session SHALL be capped at 5 minutes.
 4. Each judge login SHALL be limited to 3 sessions per hour.
-5. Each login's sessions SHALL be limited to 20 ConversationRelay minutes per day.
+5. Each login's sessions SHALL be limited to 30 ConversationRelay minutes per day (raised from 20 by the author on 2026-12-02), within that login's dollar cap.
 6. Each login SHALL have its own dollar cap for its judging window, separate from the other login's and from the aggregate cap (R11). The `twilio` cap is 15 USD and the `kiroween` cap is 10 USD (both approved by the author).
 7. THE spend caps and every other R11 limit SHALL stay in force for judge sessions.
 8. Judge access SHALL be free to judges and unrestricted in features until each login's cutoff: February 16, 2027 at 5:00 PM PT for `twilio`, and January 29, 2027 at 1:00 PM PT for `kiroween`, the end of the Kiroween Judging Period. After its cutoff, a login SHALL stop working automatically, and the other login is unaffected.
 9. THE judge account SHALL NOT change settings, caps, or rules.
 10. THE judge page SHALL say that it is a demo, that adults should use adult or synthetic voices, and that no real child should take part.
+12. EACH hackathon's testing instructions SHALL state every judge limit (session length, sessions per hour, minutes per day, the dollar cap, and the cutoff) with its reason, that this is a children's product with cost controls, and SHALL give a contact for asking to raise a limit (author decision 2026-12-02).
 11. THE two logins SHALL be separate in every way that matters: credentials, PIN, lockout counters, rate limits, daily minutes, window cap, cutoff, and the session `kind` (`judge_twilio`, `judge_kiroween`). One login reaching a cap or its cutoff SHALL NOT affect the other. The aggregate cap and every R11 limit apply to both together.
 
 ### R18. Supported browsers (new)

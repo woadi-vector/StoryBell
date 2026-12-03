@@ -159,7 +159,7 @@ Rules for every task:
   - ConversationRelay minutes are the primary counter, rounded up to whole minutes per session.
   - Voice SDK minutes, model use, and Guardian use are counted too.
   - Free units are reported as an offset.
-  - Caps: aggregate, and for each judge login separately (`twilio`, `kiroween`): window USD (15 and 10), session (5 minutes), 3 sessions per hour, 20 ConversationRelay minutes per day. Counters are keyed by session `kind`.
+  - Caps: aggregate, and for each judge login separately (`twilio`, `kiroween`): window USD (15 and 10), session (5 minutes), 3 sessions per hour, 30 ConversationRelay minutes per day (raised from 20 on 2026-12-02). Counters are keyed by session `kind`.
   - Named authorized windows can never be reopened.
   - A 1 s watchdog ends active calls.
   - There is no reset API, and the tests use temp stores.
@@ -179,6 +179,11 @@ Rules for every task:
   - Each account's `access_until` cutoff is tested with a frozen clock, including that one expiring leaves the other working.
   - The judge account has no settings surface.
   - _Requirements: R17.1, R17.2, R17.8, R17.9, R17.11_
+- [ ] **2.12a Author test session route (test mode only).**
+  - `POST /api/test/session`, the R1.8 author test path that `evals/driver.py` uses: a Bearer author test secret, JSON `{first_names, real_mode}`, returning `{ref, identity, ui_token}`.
+  - The route is registered only when a test-mode environment flag is set. It is labeled test in code, config, and logs, and issues the same restricted session and tokens as the judge path.
+  - A test loads the production config and environment and asserts the route returns 404. Another asserts it cannot issue wider grants.
+  - _Requirements: R1.8_
 - [ ] **2.13 Log canary test and checkpoint (Gate G1).**
   - A full mocked session runs with canary strings in the fixtures. Assert that no captured output contains them.
   - The whole mock eval suite passes.
@@ -277,6 +282,7 @@ Rules for every task:
 - [ ] **5.1 Fly.io app.**
   - `deploy/fly.toml`: one `shared-cpu-1x` 512 MB machine in `iad`, auto-stop off, a 1 GB volume mounted at `data/`, the `/healthz` endpoint, a Fly health check, and the restart policy.
   - Secrets go in through `fly secrets` only.
+  - uvicorn runs with `--no-access-log` (defense in depth: the UI token is never in a URL, but no URL should be logged either). The test-mode flag for task 2.12a is unset.
   - Record the cost estimate and the actual first invoice line.
   - _Requirements: R20.7, R20.8, R12.6_
 - [ ] **5.2 Uptime alert.**
@@ -326,8 +332,9 @@ Rules for every task:
   - _Requirements: R20.4, R15.4_
 - [ ] **7.3 Devpost testing instructions.**
   - The judge URL, the credentials, the PIN, the session limits, the access end date, and the demo notice, for each hackathon: Twilio (Devpost) and, if submitted, Kiroween.
+  - Every limit is stated with its reason (a children's product with cost controls): 5-minute sessions, 3 sessions per hour, 30 ConversationRelay minutes a day, the login's dollar cap, and its cutoff. Give a contact for asking to raise a limit (R17.12).
   - Each login's credentials appear in its own instructions only.
-  - _Requirements: R17.1, R17.8, R17.10_
+  - _Requirements: R17.1, R17.8, R17.10, R17.12_
 - [ ] **7.4 Final checks before making the repo public.**
   - The pre-commit check passes on the full history.
   - No secrets, no private floor list, and no private-repo paths outside the brief.

@@ -134,11 +134,12 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - The relay error codes 64104 and 64105 end the session. TTS codes do not.
 
 ### Task 2.4 notes (2026-12-02)
-- **The last-final window is part of listening.** R2.4 says to discard any prompt that arrives while the session is not in the listening state. Design 6.1 also says to wait up to `final_after_off_ms` after button-off for the last final prompt. Both hold if the wait is read as the closing edge of the same Turn: internally the phase is `closing`, which prompts may still join, and the page is shown `thinking`. Every other phase discards. This is Kiro's reading; the author should confirm it.
-- **UI token:** `<ref>.<expiry>.<HMAC-SHA256>`, bound to one session, secret from `HFC_UI_TOKEN_SECRET` (at least 16 characters; missing or short means the channel refuses everything). It travels in the query string because browsers cannot set WebSocket headers. Deployment must turn off uvicorn's access log (`--no-access-log`), because that log would print the URL. Application logs never contain it, and the logging filter reduces third-party records to a stub.
+- **The last-final window is part of listening (confirmed by the author 2026-12-02).** Finals that arrive within `final_after_off_ms` after button-off belong to the same Turn: the microphone is muted after button-off, so they come from earlier speech. Internally the phase is `closing`, and the page is shown `thinking`. Every other non-listening phase discards.
+- **UI token:** `<ref>.<expiry>.<HMAC-SHA256>`, bound to one session, secret from `HFC_UI_TOKEN_SECRET` (at least 16 characters; missing or short means the channel refuses everything).
+- **UI auth (author decision 2026-12-02): no token in the URL.** The page opens `/ui` with no query string, then sends `{"t":"auth","v":"<token>"}` as its first message. The server sends nothing until a valid token arrives and closes the socket with 1008 if none arrives within 2 seconds (`ui_auth_timeout_s`). Any query string is refused before the socket is accepted (HTTP 403). The auth message is the one message allowed past 64 bytes (up to 160), because the token is longer than that. A second auth message is a violation. uvicorn still runs with `--no-access-log` as defense in depth (task 5.1).
 - **One page per session.** A second `/ui` connection replaces the first.
-- **Hang-up:** until task 2.11, the default is to end the session with cause `hangup` at once. 2.11 replaces it with the goodbye `play`, a bounded wait, then `end`.
-- **Not built yet:** `POST /api/test/session`, which `evals/driver.py` calls, and which would mint the UI token. No task lists it.
+- **Hang-up:** until task 2.11, the default is to end the session with cause `hangup` at once, with no clip (accepted by the author 2026-12-02). 2.11 replaces it with the goodbye `play`, a bounded wait, then `end`.
+- **Author test route:** `POST /api/test/session` is task 2.12a. It exists only when a test-mode environment flag is set.
 
 ### Access token (R1.1)
 
@@ -336,7 +337,7 @@ The loader enforces three rules:
 | `judges.kiroween.window_usd_cap` | 10 USD (approved) | The `kiroween` login, until January 29, 2027 |
 | `judge_session_minutes` | 5 | Each judge session, both logins |
 | `judge_sessions_per_hour` | 3 | Each login separately |
-| `judge_cr_minutes_per_day` | 20 | Each login separately, per PT calendar day |
+| `judge_cr_minutes_per_day` | 30 (raised from 20 on 2026-12-02) | Each login separately, per PT calendar day |
 | `per_session_minutes` (author test) | set per authorized run | `e2e-<n>` windows |
 
 - **Free units:** 30 free ConversationRelay minutes and 75 Voice SDK minutes per period are reported as an offset, and never raise a cap.
@@ -358,7 +359,7 @@ The loader enforces three rules:
 | **Host total** | **about $3.90 per month, about $10 from December 1 to February 16** |
 
 - **Fly.io Free plan:** it includes $5 of usage a month once a card is on file, which may cover the host entirely. That isn't counted above.
-- **Judging worst case:** 20 ConversationRelay minutes a day for 77 days would cost far more than the cap, so each login's window cap is what bounds it: 15 USD (about 210 paid minutes) for `twilio`, and 10 USD for `kiroween`. Together they are 25 USD of a remaining credit of about 40 USD, which leaves room for the authorized runs (`model-compare-01` at 1 USD, `e2e-1`). The aggregate cap still applies to both logins together, and each cap is a ceiling, not a forecast.
+- **Judging worst case:** 30 ConversationRelay minutes a day for 77 days would cost far more than the cap, so each login's window cap is what bounds it: 15 USD (about 210 paid minutes) for `twilio`, and 10 USD for `kiroween`. Together they are 25 USD of a remaining credit of about 40 USD, which leaves room for the authorized runs (`model-compare-01` at 1 USD, `e2e-1`). The aggregate cap still applies to both logins together, and each cap is a ceiling, not a forecast.
 - **RV4 model run:** well under $0.10.
 - **`e2e-1`:** 3 to 5 ConversationRelay minutes, inside the free 30.
 

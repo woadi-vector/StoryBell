@@ -5,6 +5,7 @@
 #
 # Approvals:
 #   twilio    approved by the author (Q18, 2026-12-01).
+#   both      cr_minutes_per_day raised from 20 to 30 by the author 2026-12-02, within the dollar caps.
 #   kiroween  approved by the author 2026-12-02: 10 USD window cap, and per-session and rate limits
 #             that mirror the Twilio login. Both windows together (25 USD) stay under the
 #             aggregate cap. The cutoff is the end of the Kiroween Judging Period, January 29 2027
@@ -15,7 +16,7 @@ hackathon = "Twilio Voice AI Hackathon (Devpost), Track 2"
 access_until = "2027-02-16T17:00:00-08:00"
 session_minutes = 5
 sessions_per_hour = 3
-cr_minutes_per_day = 20
+cr_minutes_per_day = 30
 window_usd_cap = 15.0
 pin_max_failures = 5
 pin_lockout_minutes = 15
@@ -25,7 +26,7 @@ hackathon = "Kiroween (Frankenstein category)"
 access_until = "2027-01-29T13:00:00-08:00"
 session_minutes = 5
 sessions_per_hour = 3
-cr_minutes_per_day = 20
+cr_minutes_per_day = 30
 window_usd_cap = 10.0
 pin_max_failures = 5
 pin_lockout_minutes = 15

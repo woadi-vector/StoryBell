@@ -102,6 +102,16 @@ def test_oversize_and_binary_frames_are_refused():
     assert U.parse_client_message(frame('{"t":"hangup"}' + "\u00e9" * 25)) is None
 
 
+def test_auth_message_parsing():
+    tok = U.mint_ui_token(SECRET, REF, 120, now=1000)
+    assert U.parse_auth_message(frame({"t": "auth", "v": tok})) == tok
+    assert len(json.dumps({"t": "auth", "v": tok}).encode()) <= U.MAX_AUTH_BYTES
+    for bad in ({"t": "auth"}, {"t": "auth", "v": tok, "x": 1}, {"t": "btn", "v": tok}, {"t": "auth", "v": 1},
+                {"t": "auth", "v": "x" * 200}, [tok], tok, "{"):
+        assert U.parse_auth_message(frame(bad if isinstance(bad, str) else json.dumps(bad))) is None
+    assert U.parse_auth_message({"type": "websocket.receive", "bytes": b"x"}) is None
+
+
 def test_state_message_is_reexported_and_enum_only():
     assert json.loads(U.state_message("listening")) == {"t": "state", "v": "listening"}
     with pytest.raises(ValueError):

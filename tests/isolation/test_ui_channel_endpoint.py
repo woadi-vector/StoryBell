@@ -60,35 +60,98 @@ def token(ref: str, ttl: int = 120) -> str:
 
 
 async def open_ui(env: Env, ref: str, tok: str | None = None) -> Ui:
-    ws = await websockets.connect(f"{env.ws_base}/ui?token={tok if tok is not None else token(ref)}")
-    return Ui(ws)
+    """Open /ui with no query string, then send the token as the first message (author decision 2026-12-02)."""
+    ws = await websockets.connect(f"{env.ws_base}/ui")
+    await ws.send(json.dumps({"t": "auth", "v": tok if tok is not None else token(ref)}))
+    ui = Ui(ws)
+    await wait_for(lambda: ui.states or ui.closed)  # the first state message means auth succeeded
+    return ui
+
+
+async def refused_after_auth(env: Env, first) -> int | None:
+    """Connect, send `first` (or nothing), and return the close code. Asserts nothing else was sent."""
+    ws = await websockets.connect(f"{env.ws_base}/ui")
+    if first is not None:
+        await ws.send(first if isinstance(first, (str, bytes)) else json.dumps(first))
+    got = []
+    try:
+        async for raw in ws:
+            got.append(raw)
+    except websockets.ConnectionClosed:
+        pass
+    assert got == [], "the server must say nothing before a valid token"
+    return ws.close_code
 
 
 # ---------------------------------------------------------------- isolation test 8: the channel is strict
 
-def test_8_bad_tokens_are_refused_at_the_handshake():
+def test_8_bad_tokens_are_refused_after_the_first_message():
     async def go(env: Env):
         s = env.new_session()
         good = token(s.ref)
         ref, exp, mac = good.split(".")
         cases = {
-            "missing": "",
-            "garbage": "not-a-token",
-            "wrong secret": U.mint_ui_token("another-secret-not-real-0123456789", s.ref, 120),
-            "expired": U.mint_ui_token(SECRET, s.ref, 1, now=1000),
-            "tampered ref": f"{'cd' * 16}.{exp}.{mac}",
-            "tampered expiry": f"{ref}.{int(exp) + 500}.{mac}",
-            "unknown session": U.mint_ui_token(SECRET, "ee" * 16, 120),
+            "empty": {"t": "auth", "v": ""},
+            "garbage": {"t": "auth", "v": "not-a-token"},
+            "wrong secret": {"t": "auth", "v": U.mint_ui_token("another-secret-not-real-0123456789", s.ref, 120)},
+            "expired": {"t": "auth", "v": U.mint_ui_token(SECRET, s.ref, 1, now=1000)},
+            "tampered ref": {"t": "auth", "v": f"{'cd' * 16}.{exp}.{mac}"},
+            "tampered expiry": {"t": "auth", "v": f"{ref}.{int(exp) + 500}.{mac}"},
+            "unknown session": {"t": "auth", "v": U.mint_ui_token(SECRET, "ee" * 16, 120)},
+            "wrong type": {"t": "btn", "v": "on"},
+            "extra key": {"t": "auth", "v": good, "x": 1},
+            "not a string": {"t": "auth", "v": 5},
+            "not json": "auth " + good,
+            "binary": json.dumps({"t": "auth", "v": good}).encode(),
+            "oversized": {"t": "auth", "v": good + "x" * 200},
         }
-        for label, tok in cases.items():
-            with pytest.raises(websockets.exceptions.InvalidStatus) as e:
-                await websockets.connect(f"{env.ws_base}/ui?token={tok}")
-            assert e.value.response.status_code == 403, label
-        with pytest.raises(websockets.exceptions.InvalidStatus):
-            await websockets.connect(f"{env.ws_base}/ui")  # no token at all
+        for label, first in cases.items():
+            assert await refused_after_auth(env, first) == 1008, label
         ui = await open_ui(env, s.ref)  # and the genuine one still works
         await wait_for(lambda: ui.states == ["idle"])
         await ui.close()
+
+    with running() as env:
+        run(go(env))
+
+
+def test_8_no_token_within_the_timeout_closes_the_socket():
+    async def go(env: Env):
+        loop = asyncio.get_running_loop()
+        t0 = loop.time()
+        assert await refused_after_auth(env, None) == 1008
+        assert loop.time() - t0 < 1.5
+
+    with running(ui_auth_timeout_s=0.3) as env:
+        run(go(env))
+
+
+def test_8_the_default_auth_timeout_is_two_seconds():
+    from server.settings import Settings
+    assert Settings.from_env({}).ui_auth_timeout_s == 2.0
+
+
+def test_8_a_token_in_the_url_is_refused_before_the_socket_opens():
+    async def go(env: Env):
+        s = env.new_session()
+        for url in (f"/ui?token={token(s.ref)}", "/ui?x=1", "/ui?"+token(s.ref)):
+            with pytest.raises(websockets.exceptions.InvalidStatus) as e:
+                await websockets.connect(env.ws_base + url)
+            assert e.value.response.status_code == 403, url
+
+    with running() as env:
+        run(go(env))
+
+
+def test_8_a_second_auth_message_is_a_violation():
+    async def go(env: Env):
+        s = env.new_session()
+        await env.active(s)
+        ui = await open_ui(env, s.ref)
+        await wait_for(lambda: ui.states == ["idle"])
+        await ui.send({"t": "auth", "v": token(s.ref)})
+        await wait_for(lambda: ui.closed)
+        assert ui.close_code == 1008
 
     with running() as env:
         run(go(env))
@@ -98,8 +161,7 @@ def test_8_a_token_for_an_ended_session_is_refused():
     async def go(env: Env):
         s = env.new_session()
         env.store.end(s.ref, "refused")
-        with pytest.raises(websockets.exceptions.InvalidStatus):
-            await websockets.connect(f"{env.ws_base}/ui?token={token(s.ref)}")
+        assert await refused_after_auth(env, {"t": "auth", "v": token(s.ref)}) == 1008
 
     with running() as env:
         run(go(env))
@@ -107,9 +169,8 @@ def test_8_a_token_for_an_ended_session_is_refused():
 
 def test_8_unconfigured_secret_refuses_everything():
     async def go(env: Env):
-        s = env.new_session()
         with pytest.raises(websockets.exceptions.InvalidStatus):
-            await websockets.connect(f"{env.ws_base}/ui?token={token(s.ref)}")
+            await websockets.connect(f"{env.ws_base}/ui")
 
     with running(ui_token_secret="") as env:
         run(go(env))
