@@ -39,3 +39,6 @@ Hard constraints. If a task conflicts with one, stop and ask instead of working 
 ## Honesty in claims
 - Never describe any test as guaranteeing safety or zero leaks. Label mock and scripted results as such.
 - The product is not a monitoring, diagnostic, or mandated-reporting system and must never present itself as one.
+
+## Sensitive wording
+- (Author rule, 2026-12-03) Never write floor words, harm-list phrases, or self-harm wording in chat, code, tests, fixtures, commit messages, or docs. Tests that need them load the text by case ID from `guardian-private/` (`eval_cases.yaml` or `lane1_floor.yaml`) at run time. In chat, refer to them by case ID or category only.
