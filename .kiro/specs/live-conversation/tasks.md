@@ -147,11 +147,12 @@ Rules for every task:
   - _Requirements: R3.4, R3.7, R3.8, R8.1 to R8.4, R9.1 to R9.3, R9.7, R9.8, R12.9_
 - [ ] **2.9 `run_turn()`, barge-in, and the order test.**
   - Fixed order: final transcript, redaction, Lane 1 with Lane 2, model, Lane 3, send.
+  - In M1, after redaction and the Lanes, replace parent-supplied first names with `[child]` before the model call (R5.7). The order test asserts no fake model ever receives a first name.
   - Replies are sent `preemptible`.
   - On `interrupt`, cancel the reply. On `btn:on` while Santa is speaking, cancel and send `play` of the silence clip.
   - Speaker events drive the `speaking` and `idle` states.
   - The order test runs recording fakes for allowed, harm-blocked, general-blocked, and failing Turns, and asserts no external fake ever receives unredacted or blocked text.
-  - _Requirements: R3.1 to R3.6, R2.5_
+  - _Requirements: R3.1 to R3.6, R2.5, R5.7_
 - [ ] **2.10 Usage limiter.**
   - `server/limiter.py`, adapted from `deadline/worker/stt.py` and `main.py`.
   - SQLite WAL, with reserve-then-settle accounting.
@@ -311,6 +312,7 @@ Rules for every task:
   - Write `docs/evidence/e2e-1.md` with true or false results, setting names, per-stage latency labeled `LIVE (e2e-1)`, and the actual cost from Twilio usage records.
   - No audio and no transcripts are recorded.
   - Turn off anything found in C4 that can be turned off.
+  - Check whether Twilio's smart formatting capitalizes a child's self-introduction ("I'm Pip"). If it does not, the redactor's "I'm" rule misses it (author-approved gap, task 2.5).
   - Report to the author.
   - _Requirements: R12.7, R14.1 to R14.3, R15.2, R15.4, R18.1_
 - [ ] **6.2 Act on the `e2e-1` results.**

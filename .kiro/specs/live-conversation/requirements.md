@@ -99,6 +99,7 @@ Acceptance criteria:
 4. THE character SHALL NOT repeat an identifier a child volunteers, and SHALL NOT shame the child for sharing it.
 5. THE character SHALL NOT ask for a full name, address, school, phone number, or photos.
 6. Redaction SHALL be covered by property-based tests on child phrasing, in addition to example tests.
+7. IN M1, THE Turn pipeline SHALL also keep parent-supplied first names away from the model: after redaction, it SHALL replace each one with a neutral placeholder before the model call, and the persona SHALL say that the placeholder refers to the child Santa is talking with and that Santa never says a name. R5.2 still applies to redaction itself. Using the child's name returns in M2, together with the zero-retention item in R12.9 (author decision 2026-12-02).
 
 ### R6. Guardian Lane 1
 

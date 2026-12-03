@@ -8,9 +8,9 @@
       "matcher": "(^|[\\\\/])(server|characters|evals)[\\\\/]",
       "action": {
         "type": "command",
-        "command": ".venv\\Scripts\\python.exe tests\\run_fast.py --from-hook",
-        "timeout": 300
+        "command": ".venv\\Scripts\\python.exe tests\\run_fast.py --from-hook"
       },
+      "timeout": 300,
       "enabled": true
     }
   ]
