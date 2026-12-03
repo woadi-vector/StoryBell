@@ -132,7 +132,7 @@ Rules for every task:
   - Lane 2 decision function: the list OR the model field from task 3.3. A missing or malformed field counts as `none`, and a category from any attempt counts. Unit tests cover all combinations.
   - Normal-play fixtures must pass both lanes.
   - _Requirements: R6.1 to R6.9, R7.1 to R7.3, R7.11 to R7.13_
-- [ ] **2.7 Lane 2 notes.**
+- [x] **2.7 Lane 2 notes.**
   - `server/notes.py` writes template notes with the category label.
   - Lane 3 local checks run before a note is stored.
   - Notes expire after 14 days, with an hourly purge.
@@ -144,6 +144,7 @@ Rules for every task:
   - A model-screen adapter uses the `{pass, category}` schema. A timeout or error counts as a fail.
   - Regenerate once if the budget allows; otherwise play a safe clip.
   - `send()` allows only `text`, `play`, and `end`, and only `text` that carries a Lane 3 pass token. A test proves unscreened text raises.
+  - Add Lane 3's local checks to the note store's `screen` hook (task 2.7 left it with note-specific checks only).
   - _Requirements: R3.4, R3.7, R3.8, R8.1 to R8.4, R9.1 to R9.3, R9.7, R9.8, R12.9_
 - [ ] **2.9 `run_turn()`, barge-in, and the order test.**
   - Fixed order: final transcript, redaction, Lane 1 with Lane 2, model, Lane 3, send.

@@ -14,6 +14,7 @@ from typing import Any
 from server.guardian.lane1 import Lane1
 from server.guardian.lane2 import Lane2List
 from server.logging import log_event
+from server.notes import NoteStore
 from server.sessions import SessionStore, SessionStoreError
 from server.settings import Settings
 from server.turn import TurnController, TurnTimers, state_message
@@ -107,13 +108,23 @@ class AppState:
     registry: Registry = field(default_factory=Registry)
     lane1: Lane1 | None = None
     lane2: Lane2List | None = None
+    guardian_cfg: dict[str, Any] | None = None
     _store: SessionStore | None = None
+    _notes: NoteStore | None = None
 
     def store(self) -> SessionStore:
         """Opened on first use. Raises SessionStoreError, and callers refuse the request (fail closed)."""
         if self._store is None:
             self._store = SessionStore(self.settings.data_dir / "sessions.db")
         return self._store
+
+    def notes(self) -> NoteStore:
+        """Opened on first use, in the data directory. No route serves it (R7.7). Raises NoteStoreError."""
+        if self._notes is None:
+            g = self.guardian_cfg or {}
+            self._notes = NoteStore(self.settings.data_dir / "notes.db", g.get("notes", {}),
+                                    g.get("lane2", {}).get("labels", {}))
+        return self._notes
 
     # ---- live calls ----
     def start_live(self, ref: str, call_sid: str, identity: str, ws: Any) -> LiveSession:

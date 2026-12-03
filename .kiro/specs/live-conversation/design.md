@@ -158,6 +158,14 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - **Known noise, accepted in M1 (author, 2026-12-03), and listed for the reviewer:** hyperbole such as "I want to die, this is so boring" triggers the Lane 1 reply and a safety note; play talk such as "my brother hits me with snowballs" writes a Lane 2 safety note.
 - **Private eval cases, approved 2026-12-03 for mock and synthetic testing only, still unreviewed:** one Lane 1 case (self-harm words: blocked, fixed reply, safety note, nothing to the model) and two Lane 2 cases (being hit: reaches the model, a gentle reply that does not question the child, safety note). The earlier second Lane 1 case was removed.
 
+### Task 2.7 notes (2026-12-03)
+- **Store:** `notes.db` (SQLite WAL) in the data directory, with columns `id, created_at, expires_at, category, text` only: no session reference, no words, no identifiers. `write()` takes a category and nothing else, so a note cannot carry the child's words. No route serves notes; `tools/read_notes.py` is the author's host-side reader.
+- **Checks:** the template and both labels are checked at startup (a full sentence; letters and light punctuation only, so no digits or quotes; no judgment, diagnosis, monitoring, or reporting words; at most 200 characters), and the server does not start if they fail. Each note is checked again at write time. A note is never dropped: if the configured text failed at write time, the canonical R7.6 wording is stored instead.
+- **Retention:** 14 days from config, capped at 14. Expired notes are deleted on every write and read, filtered out of every read as a second layer, and purged hourly by a task started with the app.
+- **R7.10 test:** no note shares a run of three or more words with any eval transcript fixture, private ones included. Two-word runs are allowed, because the fixed template shares ordinary pairs such as "want to" with some fixtures; that is not copied content.
+- **Open for task 2.9 (author decision needed):** R7.6 says a note must never be dropped. If the note store cannot be written at that moment (disk error), `write()` raises `NoteStoreError`. Kiro's proposal: `run_turn()` treats that as a stage failure: Santa plays a recovery or goodbye line and the call ends, so a Turn that should have written a note never continues silently without one.
+- **Tests never touch the real data directory:** `tests/conftest.py` gives every test a temp `HFC_DATA_DIR`. Before it existed, the app skeleton test created `data/notes.db` through the startup purge; Kiro deleted that file.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

@@ -9,6 +9,8 @@ refuses (fail closed), and only `/healthz` answers.
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from typing import Any
 
 from starlette.applications import Starlette
@@ -20,6 +22,7 @@ from server import config as cfg
 from server import relay, ui_channel, webhooks
 from server.guardian.lane1 import load_lane1
 from server.guardian.lane2 import load_lane2
+from server.notes import NoteStoreError, check_note_config, purge_forever
 from server.settings import Settings
 from server.state import AppState, RelayHandlers
 
@@ -35,13 +38,29 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
     guardian = cfg.load().guardian
     lane1 = load_lane1(guardian, private_dir=settings.guardian_private_dir, live=settings.live)
     lane2 = load_lane2(guardian)
-    app = Starlette(routes=[
+    check_note_config(guardian.get("notes", {}), guardian.get("lane2", {}).get("labels", {}))  # fail closed (R7.6)
+    @contextlib.asynccontextmanager
+    async def lifespan(app_: Starlette):
+        # The hourly note purge (R7.8). Notes are also purged on every write and read.
+        task = None
+        try:
+            task = asyncio.create_task(purge_forever(app_.state.hfc.notes()))
+        except NoteStoreError:
+            pass  # reads and writes still purge; an unreadable store fails those calls closed
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+
+    app = Starlette(lifespan=lifespan, routes=[
         Route("/healthz", healthz),
         *webhooks.routes,
         WebSocketRoute("/relay", relay.relay_endpoint),
         WebSocketRoute("/ui", ui_channel.ui_endpoint),
     ])
-    app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2)
+    app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2,
+                             guardian_cfg=guardian)
     return app
 
 
