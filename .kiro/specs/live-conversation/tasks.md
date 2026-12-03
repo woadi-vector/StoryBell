@@ -116,7 +116,7 @@ Rules for every task:
   - Prompts are discarded outside `listening`.
   - Isolation tests 8 and 9.
   - _Requirements: R2.2, R2.4, R2.5, R2.6, R4.2, R4.4, R19.4_
-- [ ] **2.5 Redaction and property tests.**
+- [x] **2.5 Redaction and property tests.**
   - `server/redact.py`, adapted from `deadline/worker/detector.py`: phone, email, intro with the "I'm five" guards, surname, street, and school.
   - Parent-supplied first names are allowed through.
   - Original values are kept in memory for the Turn only, for the echo check.

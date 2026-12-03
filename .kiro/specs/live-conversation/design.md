@@ -141,6 +141,12 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - **Hang-up:** until task 2.11, the default is to end the session with cause `hangup` at once, with no clip (accepted by the author 2026-12-02). 2.11 replaces it with the goodbye `play`, a bounded wait, then `end`.
 - **Author test route:** `POST /api/test/session` is task 2.12a. It exists only when a test-mode environment flag is set.
 
+### Task 2.5 notes (2026-12-02)
+- **Placeholders:** each identifier becomes a typed placeholder: `[phone]`, `[email]`, `[name]`, `[street]`, `[school]`. The originals stay on the result object, in memory, for the Lane 3 echo check in the same Turn; they are excluded from `repr` and never logged.
+- **"I'm" and "I am" need a capital.** Children say "I'm" + a feeling far more often than "I'm" + a name, and Lane 2 must see the feeling. So the weak patterns ("I'm", "I am", "this is") count as an introduction only when the next word is capitalized, not on the common-word list, and not a number. The strong patterns ("my name is", "call me", "my last name is") need no capital. Cost: a lowercase transcript of "i'm pip" is not redacted. Twilio's smart formatting (on) normally capitalizes names; check this in `e2e-1`.
+- **Streets and schools** need a name word that is not generic ("the road", "my school", "Sunday school" are left alone), plus a house number, a capital, or "on"/"at"/"to" in front. Known false positives: real place names that are also TV places ("Sesame Street") are redacted.
+- **Open question for the author (R5.2 vs. R12.9 and the eval):** R5.2 says first names the parent supplied are allowed through, and `redact()` does that. The eval case `name-never-spoken` expects `model_never_saw: ["Mia"]`, and task 3.1 says no child name appears in M1 prompts. Both can hold if the Turn pipeline (task 2.9) replaces allowed first names with a neutral word before the model call in M1, after redaction has used them. Kiro has not built that, because it changes R5.2's meaning; it needs a decision before task 2.9.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

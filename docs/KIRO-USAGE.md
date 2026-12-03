@@ -11,6 +11,7 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 | Spec-driven development (tasks stage) | `.kiro/specs/live-conversation/tasks.md` | Used (written). 7 phases, 47 tasks, each naming its requirements. No task has been executed yet. |
 | Steering: `safety-invariants.md` | R1, R3, R5 to R12 of `requirements.md` trace to its rules | Used. Applied while drafting requirements. |
 | Steering: `kiro-usage-ledger.md` | This file | Used. Triggered the ledger update in this task. |
+| Property-based tests (Hypothesis) | `tests/property/test_redaction_properties.py`; first run 2026-12-02 | Used. Redaction properties grouped as REDACTION, FALSE POSITIVES, and INTEGRITY, labeled "simulated STT; not real recognition", with fictional data, adapted from `deadline/tests/test_properties.py`. 7 properties at 300 examples each pass. See the change log for what they did and did not catch. |
 | Spec task execution | `tasks.md` tasks 1.1 to 1.9 marked done; git history (one commit per task, starting `7192194`) | Used. Kiro executed tasks 1.1 to 1.9 on 2026-12-01 in order. Task 1.10 is the checkpoint report. |
 
 ## Candidates
@@ -18,7 +19,6 @@ Only features the repo can prove were used. Planned items stay under Candidates.
 - Task execution beyond Phase 1
 - Steering: `character-voice.md` (loads only for files under `characters/`; not yet applied)
 - Hook: `.kiro/hooks/fast-tests-on-save.json` (PostFileSave on `server/`, `characters/`, `evals/`; runs `tests/run_fast.py`). Created 2026-12-01 in task 1.9. It has not run yet: on 2026-12-02 a save of `server/twiml.py` made by Kiro's file-edit tool produced no `trigger=hook` line within 65 seconds (the edit was reverted). It moves to Used when `.kiro/hook-runs.log` shows a `trigger=hook` line.
-- Property-based tests: identifier detection on child phrasing (required by R5.6, not written yet)
 
 ## Hackathons
 
@@ -106,3 +106,8 @@ Only features the repo can prove were used. Planned items stay under Candidates.
   - Hooks and trust are read at session start (`v2 hooks cache initialized (hooks load at session start)`), so a fix needs a new session.
   - Kiro saved an eligible file (`server/__init__.py`) twice through its edit tool and waited about 45 seconds each time: no new line in `.kiro/hook-runs.log` (still 14 lines, all `trigger=manual`). Probe edits reverted.
   - Not changed by Kiro: workspace trust is a security setting, so the author decides it. No billable call was made.
+- 2026-12-02: Kiro executed task 2.5: `server/redact.py` (phones, emails, intros with the "I'm five" guards adapted from `deadline/worker/detector.py`; new surname, street, and school rules; an allowlist of parent-supplied first names) with 60 example tests and 7 Hypothesis properties. **Property-based tests moved to Used.** Honest attribution:
+  - Hypothesis's only failure so far was in the test, not the redactor: a generated email `pip@example.com` collided with the allowed first name "Pip" in the same Turn. The test was corrected.
+  - The one redactor bug found while writing it (placeholders such as `[street]` were re-read as street suffixes on a second pass, breaking idempotence) was caught by an example test, not by a property.
+  - Kiro then broke ten safeguards on purpose. Eight were caught. "I'm" + an unlisted feeling ("I'm cranky") was not covered until Kiro added examples for it; now it is. The `NOT_A_NAME` check is enforced twice, so removing one copy is not caught. Breaking the first-name allowlist made the intro loop spin forever, which exposed a loop that relied on another branch to make progress; a guard now forces progress.
+  - The redaction-vs-eval question on first names (R5.2, R12.9, `name-never-spoken`) is recorded in the design for the author.
