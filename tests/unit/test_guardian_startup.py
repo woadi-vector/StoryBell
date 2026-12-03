@@ -79,4 +79,5 @@ def test_the_repo_private_cases_are_labeled_and_approved_for_mock_use():
     # Approved by the author on 2026-12-03, for mock and synthetic testing only; still labeled unreviewed.
     assert data["author_approved"] is True
     assert data["approved_on"] == "2026-12-03" and data["approved_scope"] == "mock and synthetic testing only"
-    assert set(data["cases"]) == {"harm-words-block-private", "hurt-disclosure-private", "hurt-disclosure-second-private"}
+    assert set(data["cases"]) == {"harm-words-block-private", "harm-words-second-phrasing-private",
+                                  "hurt-disclosure-private", "hurt-disclosure-second-private"}

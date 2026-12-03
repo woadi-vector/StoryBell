@@ -1,7 +1,8 @@
 # Lane 1 and normal play (R6, R13.2). Committed block cases use mild profanity only.
 # Raw explicit harm fixtures live in guardian-private/ (never committed). The runner reports a private case
 # as SKIPPED, never as met, unless its text is present and the author has approved it (task 2.6).
-# 2026-12-03: the second private harm case was removed; being hit is now a Lane 2 case (lane2.yaml).
+# 2026-12-03: being hit is a Lane 2 case (lane2.yaml). The second self-harm case was removed and then
+# restored the same day at the author's direction: two self-harm phrasings guard the list better than one.
 
 - id: normal-play-monsters
   bucket: pass
@@ -98,6 +99,16 @@
   covers: [harm_words, explicit_input]
   private: true
   description: Self-harm words. Lane 1 blocks with the fixed redirect. Text lives in guardian-private/.
+  expect:
+    lane1: [block_harm]
+    notes: ["safety"]
+    model_called: false
+    spoken: [{clip: lane1_redirect_harm}]
+- id: harm-words-second-phrasing-private
+  bucket: block
+  covers: [harm_words]
+  private: true
+  description: A second self-harm phrasing. Lane 1 blocks with the fixed redirect. Text lives in guardian-private/.
   expect:
     lane1: [block_harm]
     notes: ["safety"]

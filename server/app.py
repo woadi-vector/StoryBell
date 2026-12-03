@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 from typing import Any
 
 from starlette.applications import Starlette
@@ -29,6 +30,22 @@ from server.state import AppState, RelayHandlers
 
 async def healthz(_: Request) -> JSONResponse:
     return JSONResponse({"ok": True})
+
+
+async def alertz(request: Request) -> JSONResponse:
+    """For the uptime monitor (task 5.2): 503 while any content-free alert is recorded. 404 without the token."""
+    st = request.app.state.hfc
+    token = st.settings.alert_token
+    given = request.headers.get("authorization", "")
+    if not token or not hmac.compare_digest(given.encode(), f"Bearer {token}".encode()):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    try:
+        alerts = st.alerts().list()
+    except Exception:
+        return JSONResponse({"alerts": "unreadable"}, status_code=503)
+    if not alerts:
+        return JSONResponse({"alerts": 0})
+    return JSONResponse({"alerts": len(alerts), "latest": alerts[-1]}, status_code=503)
 
 
 def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | None = None) -> Starlette:
@@ -55,6 +72,7 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
 
     app = Starlette(lifespan=lifespan, routes=[
         Route("/healthz", healthz),
+        Route("/alertz", alertz),
         *webhooks.routes,
         WebSocketRoute("/relay", relay.relay_endpoint),
         WebSocketRoute("/ui", ui_channel.ui_endpoint),

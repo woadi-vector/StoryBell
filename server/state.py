@@ -7,6 +7,8 @@ whether a socket may resume. It also holds the page's UI socket for each session
 """
 from __future__ import annotations
 
+import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -14,7 +16,9 @@ from typing import Any
 from server.guardian.lane1 import Lane1
 from server.guardian.lane2 import Lane2List
 from server.logging import log_event
-from server.notes import NoteStore
+from server.alerts import AlertError, AlertLog
+from server.guardian.lane2 import Lane2Decision
+from server.notes import NoteStore, NoteStoreError
 from server.sessions import SessionStore, SessionStoreError
 from server.settings import Settings
 from server.turn import TurnController, TurnTimers, state_message
@@ -181,6 +185,54 @@ class AppState:
             return False
         finally:
             self.registry.release(ref)
+
+    def alerts(self) -> AlertLog:
+        return AlertLog(self.settings.data_dir / "alerts.jsonl")
+
+    async def send_relay(self, live: LiveSession, msg: dict[str, Any]) -> bool:
+        """Send one message on the live relay socket. Only `play` and `end` go through here; `text` must go
+        through the Lane 3 send guard (task 2.8)."""
+        if msg.get("type") not in ("play", "end") or live.ws is None:
+            return False
+        try:
+            await live.ws.send_text(json.dumps(msg, separators=(",", ":")))
+            return True
+        except Exception as e:  # a dropped socket must not stop the end sequence
+            log_event("relay", stage="send", outcome="failed", error_type=type(e).__name__)
+            return False
+
+    async def goodbye_and_end(self, live: LiveSession, cause: str) -> None:
+        """The goodbye path (design 6.9): stop accepting prompts, play the goodbye clip, wait at most
+        `goodbye_wait_s`, send `end`, and close the session. Task 2.11 adds per-cause goodbye clips."""
+        self.registry.mark_ending(live.ref, cause)
+        if live.turn:
+            await live.turn.begin_ending()
+        if self.settings.goodbye_url and await self.send_relay(live, {"type": "play", "source": self.settings.goodbye_url}):
+            await asyncio.sleep(max(0.0, self.settings.goodbye_wait_s))
+        await self.send_relay(live, {"type": "end"})
+        self.end_session(live.ref, cause)
+
+    async def write_note_for_turn(self, live: LiveSession, decision: Lane2Decision) -> bool:
+        """Write the note a Turn's Lane 2 decision calls for (author decision 2026-12-03).
+
+        A note is never dropped silently (R7.6): the write is tried twice. If both fail, a content-free alert
+        (`note_write_failed` and a timestamp) is recorded for the author, and the session ends through the
+        goodbye path as a stage failure. Returns True if the Turn may continue."""
+        if not decision.writes_note:
+            return True
+        for attempt in (1, 2):
+            try:
+                self.notes().write_for(decision)
+                return True
+            except NoteStoreError as e:
+                log_event("note", stage="write", outcome="store_error", count=attempt, error_type=type(e).__name__)
+        try:
+            self.alerts().record("note_write_failed")
+        except AlertError as e:
+            log_event("alert", stage="record", outcome="failed", error_type=type(e).__name__)
+        log_event("alert", stage="record", outcome="note_write_failed")
+        await self.goodbye_and_end(live, "error")
+        return False
 
     def session_ended(self, ref: str) -> bool:
         """True if the record says ended, or cannot be read (fail closed)."""

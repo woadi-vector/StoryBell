@@ -149,6 +149,7 @@ Rules for every task:
 - [ ] **2.9 `run_turn()`, barge-in, and the order test.**
   - Fixed order: final transcript, redaction, Lane 1 with Lane 2, model, Lane 3, send.
   - In M1, after redaction and the Lanes, replace parent-supplied first names with `[child]` before the model call (R5.7). The order test asserts no fake model ever receives a first name.
+  - Write the Turn's note through `AppState.write_note_for_turn()` (retry once; on failure, alert and goodbye; R7.6).
   - Replies are sent `preemptible`.
   - On `interrupt`, cancel the reply. On `btn:on` while Santa is speaking, cancel and send `play` of the silence clip.
   - Speaker events drive the `speaking` and `idle` states.
@@ -289,6 +290,7 @@ Rules for every task:
   - _Requirements: R20.7, R20.8, R12.6_
 - [ ] **5.2 Uptime alert.**
   - Choose an external uptime monitor (free tier) that checks `/healthz` and emails the author.
+  - The same monitor checks `GET /alertz` with the header `Authorization: Bearer <HFC_ALERT_TOKEN>` and alerts on any non-200 answer (content-free alerts such as `note_write_failed`). If the free tier cannot send a custom header, ask the author before choosing another route.
   - Record the choice and its cost.
   - _Requirements: R20.8_
 - [ ] **5.3 STOP / AUTHORIZE: Twilio configuration.**

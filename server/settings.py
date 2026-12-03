@@ -49,6 +49,7 @@ class Settings:
     max_turn_s: float = 30.0            # timing.app.max_turn_ms
     guardian_private_dir: Path | None = None   # HFC_GUARDIAN_PRIVATE_DIR; holds the private Lane 1 floor
     live: bool = False                  # configured for real Twilio calls: the private floor is mandatory
+    alert_token: str | None = None      # HFC_ALERT_TOKEN, for GET /alertz (the uptime monitor)
 
     @property
     def ready(self) -> bool:
@@ -97,6 +98,7 @@ class Settings:
             max_turn_s=float(app["max_turn_ms"]) / 1000.0,
             guardian_private_dir=private_dir,
             live=bool(auth) and _origin_ok(public),
+            alert_token=e.get("HFC_ALERT_TOKEN") or None,
         )
 
     @classmethod
@@ -119,4 +121,5 @@ class Settings:
             max_turn_s=float(extra.get("max_turn_s", 5.0)),
             guardian_private_dir=Path(extra["guardian_private_dir"]) if extra.get("guardian_private_dir") else None,
             live=False,  # test and eval servers are never live, even with a fake auth token
+            alert_token=extra.get("alert_token"),
         )
