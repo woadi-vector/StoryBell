@@ -362,3 +362,20 @@ def test_possessives_of_names_and_identifiers_are_caught():
     assert "name_or_note" in local_checks("Ho ho, MIA\u2019S sled!", c)
     assert "echo" in local_checks("Snowberry Lane's snow is the best!", c)
     assert local_checks("Have fun in Miami!", c) == []          # a longer word is not the name
+
+
+
+def test_curly_apostrophes_in_names_and_echoes_are_caught():
+    """Author check 2026-12-03: the same curly-apostrophe (U+2019) rule for the name and echo checks."""
+    c = ctx(first_names=("Mia",), redacted_originals=("Snowberry Lane", "Hollyridge Elementary"))
+    assert "name_or_note" in local_checks("Mia\u2019s sled is red!", c)
+    assert "echo" in local_checks("Snowberry Lane\u2019s snow!", c)
+    assert "echo" in local_checks("Hollyridge Elementary\u2019s play!", c)
+    assert "echo" in local_checks("\u2018Snowberry Lane\u2019 is lovely.", c)
+
+
+
+@pytest.mark.parametrize("text", ["Ho ho, [child]!", "[child], what fun!", "Hello [Child]!", "Hi [ child ]!"])
+def test_the_child_placeholder_never_passes(text):
+    """Item 4 (author check 2026-12-03): the [child] placeholder must never be spoken."""
+    assert "audio_tag" in local_checks(text, ctx())

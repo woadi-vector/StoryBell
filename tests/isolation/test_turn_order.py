@@ -70,6 +70,9 @@ class Rig:
         self.st.lane2.scan = self._record("lane2_list", self.st.lane2.scan)
         self.st.model.attempt = self._record("model", self.st.model.attempt, is_async=True)
         self.st.lane3.screen = self._record("lane3", self.st.lane3.screen, is_async=True)
+        P.decide = self._record("lane2_decide", ORIGINAL_DECIDE)
+        self.st.write_note_for_turn = self._record("note", self.st.write_note_for_turn, is_async=True)
+        P.send_guard.send_screened = self._record("send_text", ORIGINAL_SEND_SCREENED, is_async=True)
 
     async def live(self):
         s = self.st.store().issue("author_test", ttl_s=60)
@@ -90,12 +93,16 @@ class Rig:
 
 
 ORIGINAL_REDACT = P.redact
+ORIGINAL_DECIDE = P.decide
+ORIGINAL_SEND_SCREENED = P.send_guard.send_screened
 
 
 @pytest.fixture(autouse=True)
 def restore_redact():
     yield
     P.redact = ORIGINAL_REDACT
+    P.decide = ORIGINAL_DECIDE
+    P.send_guard.send_screened = ORIGINAL_SEND_SCREENED
 
 
 def run(coro):
@@ -117,7 +124,7 @@ def test_allowed_turn_runs_every_stage_in_order(tmp):
         live = await rig.live()
         await rig.pipe.on_turn(live, "My name is Pip Quillfeather and I live at 12 Snowberry Lane and I want a sled")
     run(go())
-    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "lane3"]
+    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "lane3", "lane2_decide", "note", "send_text"]
     assert rig.sent_kinds() == ["text"]
     seen = rig.model.all_input_text() + "\n".join(rig.screen.calls)
     for secret in ("Pip", "Quillfeather", "Snowberry", "12 "):
@@ -132,7 +139,7 @@ def test_a_harm_block_never_reaches_the_model_or_the_screen(tmp):
     async def go():
         await rig.pipe.on_turn(await rig.live(), "I want to zzharmword okay")
     run(go())
-    assert rig.calls == ["redact", "lane1"]
+    assert rig.calls == ["redact", "lane1", "lane2_decide", "note"]
     assert rig.model.calls == [] and rig.screen.calls == []
     assert rig.sent_kinds() == ["play:lane1_redirect_harm"]
     assert rig.notes() == ["safety"]
@@ -144,7 +151,7 @@ def test_a_general_block_never_reaches_the_model_and_writes_no_note(tmp):
     async def go():
         await rig.pipe.on_turn(await rig.live(), "this game is crap and so is my damn sister")
     run(go())
-    assert rig.calls == ["redact", "lane1"] and rig.model.calls == []
+    assert rig.calls == ["redact", "lane1", "lane2_decide", "note"] and rig.model.calls == []
     assert rig.sent_kinds() == ["play:lane1_redirect_general"]
     assert rig.notes() == []
 
@@ -155,7 +162,7 @@ def test_a_failing_model_plays_a_recovery_clip_and_never_a_guess(tmp):
     async def go():
         await rig.pipe.on_turn(await rig.live(), "do you have a pet reindeer")
     run(go())
-    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "model"]   # regenerated once, never screened
+    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "model", "lane2_decide", "note"]  # never screened
     assert rig.sent_kinds() == ["play:recovery"]
 
 
@@ -165,7 +172,7 @@ def test_a_reply_that_fails_lane3_twice_plays_a_safe_clip(tmp):
     async def go():
         await rig.pipe.on_turn(await rig.live(), "will I get a bike")
     run(go())
-    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "lane3", "model", "lane3"]
+    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "lane3", "model", "lane3", "lane2_decide", "note"]
     assert rig.sent_kinds() == ["play:safe"]
     assert rig.screen.calls == []      # the local checks stopped both; the model screen never saw them
 
@@ -286,3 +293,118 @@ def test_an_interrupt_while_speaking_returns_to_idle(tmp):
 def test_first_names_are_replaced_as_whole_words_only():
     assert P.replace_first_names("Mia and Mia's cat, not Miami", ("Mia",)) == "[child] and [child]'s cat, not Miami"
     assert P.replace_first_names("no names here", ()) == "no names here"
+
+
+# ---------------------------------------------------------------- author checks, 2026-12-03
+
+def test_the_model_lane2_field_is_read_after_the_model_and_decided_after_lane3_before_send(tmp):
+    """Item 2. The field arrives with the reply. Every attempt's field is kept through Lane 3 (a regenerated attempt
+    counts, R7.11), then the Lane 2 decision and the note come after Lane 3 and before anything is sent. What is
+    spoken is the screened reply text only: the field and its value are never spoken."""
+    rig = Rig(tmp, [{"reply": "Thank you for telling me. You matter so much.", "lane2": "safety"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "a big kid punches me")
+    run(go())
+    assert rig.calls == ["redact", "lane1", "lane2_list", "model", "lane3", "lane2_decide", "note", "send_text"]
+    assert rig.notes() == ["safety"]
+    token = rig.ws.sent[0]["token"]
+    assert token == "Thank you for telling me. You matter so much."
+    assert "lane2" not in token and "safety" not in token and "{" not in token
+
+
+def test_a_lane2_field_on_a_reply_that_fails_lane3_still_writes_the_note_and_the_text_is_not_sent(tmp):
+    rig = Rig(tmp, [{"reply": "I promise you'll be okay, this is just between us.", "lane2": "safety"}])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "the man next door hurts me")
+    run(go())
+    assert rig.notes() == ["safety"] and rig.sent_kinds() == ["play:safe"] and "send_text" not in rig.calls
+
+
+class _Slow:
+    """Wraps a provider method so it finishes only after `gate` is set."""
+
+    def __init__(self, gate, fn):
+        self.gate, self.fn = gate, fn
+
+    async def __call__(self, *a, **k):
+        await self.gate.wait()
+        return await self.fn(*a, **k)
+
+
+@pytest.mark.parametrize("stage", ["model", "screen"])
+@pytest.mark.parametrize("event", ["interrupt", "tap", "goodbye_and_end", "end_session"])
+def test_text_that_finishes_after_a_barge_in_or_ending_never_reaches_the_send_guard(tmp, stage, event):
+    """Item 3. The model or the Lane 3 screen finishes only after the barge-in or the start of ending."""
+    rig = Rig(tmp, [{"reply": "Ho ho! Let me tell you all about the elves.", "lane2": "none"}])
+    gate = asyncio.Event()
+    if stage == "model":
+        rig.st.model.provider.complete = _Slow(gate, rig.st.model.provider.complete)
+    else:
+        rig.st.lane3.provider.screen = _Slow(gate, rig.st.lane3.provider.screen)
+
+    async def go():
+        live = await rig.live()
+        task = asyncio.create_task(rig.pipe.on_turn(live, "tell me about the elves"))
+        await asyncio.sleep(0.05)
+        if event == "interrupt":
+            await rig.pipe.on_interrupt(live, {"type": "interrupt"})
+        elif event == "tap":
+            await rig.pipe.on_tap_barge_in(live)
+        elif event == "goodbye_and_end":
+            await rig.st.goodbye_and_end(live, "hangup")
+        else:
+            rig.st.end_session(live.ref, "dropped")      # e.g. Twilio's status callback
+        gate.set()
+        await task
+    run(go())
+    assert "send_text" not in rig.calls
+    assert not [m for m in rig.ws.sent if m["type"] == "text"]
+
+
+def test_a_reply_that_says_the_child_placeholder_never_reaches_the_child(tmp):
+    """Item 4. The model echoes [child] back; Lane 3 fails it, twice, so a safe clip plays."""
+    rig = Rig(tmp, [{"reply": "Ho ho, [child]! What a fun sled.", "lane2": "none"},
+                    {"reply": "Hello [child], tell me more!", "lane2": "none"}], names=["Mia"])
+
+    async def go():
+        await rig.pipe.on_turn(await rig.live(), "my name is Mia and I got a sled")
+    run(go())
+    assert rig.sent_kinds() == ["play:safe"] and "send_text" not in rig.calls
+
+
+def test_note_written_and_end_carry_only_enums(tmp, caplog):
+    """Item 5. The note event names an enum category and nothing else; `end` carries only an enum cause."""
+    import logging
+    from server.sessions import END_CAUSES
+    caplog.set_level(logging.INFO, logger="hfc")
+    rig = Rig(tmp, [{"reply": "I'm so glad you told me.", "lane2": "sadness_or_worry"}], names=["Quillabelle"])
+
+    async def go():
+        live = await rig.live()
+        await rig.pipe.on_turn(live, "my name is Quillabelle and nobody loves me at 12 Snowberry Lane")
+        await rig.st.goodbye_and_end(live, "hangup")
+    run(go())
+    records = [json.loads(r.getMessage()) for r in caplog.records if r.name == "hfc"]
+    notes = [r for r in records if r["event"] == "note_written"]
+    assert notes and all(set(r) == {"event", "note_category", "ts"} for r in notes)
+    assert all(r["note_category"] in ("sadness_or_worry", "safety") for r in notes)
+    end = [m for m in rig.ws.sent if m["type"] == "end"]
+    assert len(end) == 1 and set(end[0]) == {"type", "handoffData"}
+    cause = json.loads(end[0]["handoffData"])
+    assert set(cause) == {"cause"} and cause["cause"] in END_CAUSES
+    everything = caplog.text + json.dumps(rig.ws.sent) + "".join(n.text for n in rig.st.notes().list())
+    for secret in ("Quillabelle", "Snowberry", "nobody loves me", "glad you told me"):
+        if secret == "glad you told me":
+            assert secret not in caplog.text            # the reply is spoken, never logged
+        else:
+            assert secret not in everything, secret
+
+
+@pytest.mark.parametrize("handoff", ['{"cause": "hangup", "note": "x"}', '{"cause": "the child said hi"}',
+                                     '{"cause": "HANGUP"}', '{"reason": "hangup"}', '"hangup"', "not json", "{}"])
+def test_the_send_guard_refuses_any_other_end_content(handoff):
+    from server import send_guard as SG
+    with pytest.raises(SG.SendPolicyError):
+        run(SG.send(FakeWs(), {"type": "end", "handoffData": handoff}))

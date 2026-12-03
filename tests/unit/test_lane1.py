@@ -99,7 +99,8 @@ def test_whole_word_phrases_and_normalization(tmp_path):
     assert lane.scan("zzharm\none").outcome == "block_harm"
     assert lane.scan("zzharmone").outcome == "allow"                    # not a whole phrase
     assert lane.scan("xzzhurt").outcome == "allow" and lane.scan("zzhurting").outcome == "allow"
-    assert lane.scan("zzhurt\u2019s").outcome == "allow"               # curly apostrophe is part of the word
+    assert lane.scan("zzhurt\u2019s").outcome == "block_harm"          # an apostrophe ends the word (fixed 2026-12-03)
+    assert lane.scan("zzhurt's").outcome == "block_harm"
 
 
 def test_harm_beats_general_when_both_match(tmp_path):
@@ -233,3 +234,33 @@ def test_errors_never_echo_a_term(tmp_path):
     with pytest.raises(GuardianConfigError) as e:
         load_lane1(guardian(private_floor_sha256=pin), private_dir=priv, live=False)
     assert "zzsecretword" not in str(e.value)
+
+
+# ---------------------------------------------------------------- apostrophes (author check, 2026-12-03)
+
+@pytest.mark.parametrize("text", ["this crap's bad", "this crap\u2019s bad", "CRAP\u2019S", "damn's", "it's crap'",
+                                  "\u2018crap\u2019", "crap\u2019"])
+def test_floor_words_followed_by_an_apostrophe_still_block(text):
+    assert seed_only().scan(text).outcome == "block_general", text
+
+
+def test_harm_phrases_followed_by_an_apostrophe_still_block(tmp_path):
+    priv, pin = floor_setup(tmp_path)
+    lane = load_lane1(guardian(private_floor_sha256=pin), private_dir=priv, live=False)
+    for text in ("zzharm one's", "zzharm one\u2019s", "ZZHURT\u2019S", "it's zzhurt'"):
+        assert lane.scan(text).outcome == "block_harm", text
+
+
+def test_the_real_floor_blocks_possessive_forms_when_present():
+    g = cfg.load().guardian["lane1"]
+    path = cfg.ROOT / "guardian-private" / g["private_floor_file"]
+    if not path.is_file():
+        pytest.skip("private floor not present (public checkout)")
+    lane = load_lane1(cfg.load().guardian, private_dir=path.parent, live=True)
+    for text in ("that shit's gross", "that shit\u2019s gross", "I wanna die\u2019s", "I want to hurt myself's"):
+        assert lane.scan(text).blocked, text
+
+
+@pytest.mark.parametrize("text", ["the scrappy dog", "a damned good story", "craps game", "damnation", "Scrap's pile"])
+def test_longer_words_still_pass(text):
+    assert seed_only().scan(text).outcome == "allow", text

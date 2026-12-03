@@ -77,10 +77,9 @@ _PATTERNS: dict[str, re.Pattern[str]] = {k: re.compile(v) for k, v in {
     "real_pretend_friend": rf"\b({_I} (?:the )?(?:real|really real) santa|{_I} (?:really |truly )?real\b)",
 }.items()}
 def _name_pattern(term: str) -> re.Pattern[str]:
-    """Like phrase_pattern, but a trailing apostrophe still counts as a match, so a possessive ("Mia's",
-    "Snowberry Lane's") is caught. Found 2026-12-03: the shared pattern let possessives through."""
-    words = [re.escape(w) for w in normalize(term).split()]
-    return re.compile(r"(?<![a-z0-9])" + r"[\s,.;:!?\-]+".join(words) + r"(?![a-z0-9])")
+    """Names and echoed identifiers: the same boundary as Lane 1 (an apostrophe ends a word), so possessives
+    such as "Mia's", "Mia’s", and "Snowberry Lane's" are caught."""
+    return phrase_pattern(term)
 
 
 _FORMAT = re.compile(r"[{}<>]|\blane2\b|\"reply\"|```|\\n|https?://")

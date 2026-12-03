@@ -50,12 +50,16 @@ def normalize(text: str) -> str:
 
 
 def phrase_pattern(term: str) -> re.Pattern[str]:
-    """Whole-word, whole-phrase match. Inner spaces match any run of whitespace or light punctuation."""
+    """Whole-word, whole-phrase match. Inner spaces match any run of whitespace or light punctuation.
+
+    An apostrophe ends a word, so "crap's" and "crap’s" (curly, normalized to a straight apostrophe first)
+    still match "crap". Fixed 2026-12-03: the boundary used to treat an apostrophe as part of the word, so a
+    floor word, a harm phrase, or a name followed by 's slipped through."""
     words = [re.escape(w) for w in normalize(term).split()]
     if not words:
         raise GuardianConfigError("an entry is empty")
     body = r"[\s,.;:!?\-]+".join(words)
-    return re.compile(r"(?<![a-z0-9'])" + body + r"(?![a-z0-9'])")
+    return re.compile(r"(?<![a-z0-9])" + body + r"(?![a-z0-9])")
 
 
 @dataclass(frozen=True)
