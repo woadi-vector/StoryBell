@@ -44,7 +44,11 @@ class Env:
     app: Any
     store: S.SessionStore
     twilio: TwilioHttp
-    prompts: list[dict]
+    turns: list[str]
+    empties: list[int]
+
+    def turn(self, ref: str):
+        return self.state.registry.get(ref).turn
 
     @property
     def state(self) -> AppState:
@@ -83,19 +87,23 @@ async def wait_for(pred, timeout: float = 3.0) -> None:
 
 @contextlib.contextmanager
 def running(*, auth_token: str | None = TEST_AUTH_TOKEN, **extra):
-    prompts: list[dict] = []
+    turns: list[str] = []
+    empties: list[int] = []
 
-    async def on_prompt(live: LiveSession, msg: dict) -> None:
-        prompts.append(msg)
+    async def on_turn(live: LiveSession, text: str) -> None:
+        turns.append(text)
+
+    async def on_empty_turn(live: LiveSession) -> None:
+        empties.append(1)
 
     with tempfile.TemporaryDirectory(prefix="hfc-t23-", ignore_cleanup_errors=True) as tmp:
         deps = SimpleNamespace(auth_token=auth_token, public_base=PUBLIC, data_dir=Path(tmp), clip_base=CLIP,
                                extra=extra)
-        app = create_app(deps, relay_handlers=RelayHandlers(on_prompt=on_prompt))
+        app = create_app(deps, relay_handlers=RelayHandlers(on_turn=on_turn, on_empty_turn=on_empty_turn))
         store = S.SessionStore(Path(tmp) / "sessions.db")
         with serve(app) as base:
             yield Env(base, base.replace("http://", "ws://"), app, store,
-                      TwilioHttp(base_url=base, public_base=PUBLIC), prompts)
+                      TwilioHttp(base_url=base, public_base=PUBLIC), turns, empties)
 
 
 @pytest.fixture(autouse=True)
@@ -331,7 +339,7 @@ def test_3_bad_setup_gets_goodbye_then_end(case):
             env.store.end(s.ref, "refused")
             await relay.setup(call_sid=call_sid, session_ref=s.ref, identity=s.identity)
         await expect_refused(relay)
-        assert env.prompts == []
+        assert env.state.registry.count() == 0  # no live call was created
         # A refused setup never activates a session.
         assert env.store.get(s.ref).state in {"issued", "connecting", "ended"}
 
@@ -391,8 +399,8 @@ def test_4_reconnect_resumes_the_same_call():
         await again.setup(call_sid=call_sid, session_ref=s.ref, identity=s.identity, connection_type="reconnect")
         assert await again.drain(quiet=0.4) == []  # accepted: no goodbye
         assert env.store.get(s.ref).state == "active"
-        await again.prompt("still here")
-        await wait_for(lambda: len(env.prompts) == 1)
+        await again.prompt("still here")  # reaches the Turn controller, which discards it: the button is off
+        await wait_for(lambda: env.turn(s.ref).stats.discarded == 1)
 
     with running() as env:
         run(go(env))
@@ -407,7 +415,7 @@ def test_4_reconnect_replaces_a_stale_socket():
         await new.setup(call_sid=call_sid, session_ref=s.ref, identity=s.identity, connection_type="reconnect")
         await wait_for(lambda: old.closed_by_server)
         await new.prompt("hi")
-        await wait_for(lambda: len(env.prompts) == 1)
+        await wait_for(lambda: env.turn(s.ref).stats.discarded == 1)
 
     with running() as env:
         run(go(env))
@@ -560,12 +568,13 @@ def test_status_callback_ends_the_session_only_when_the_call_is_over(status, end
 
 # ---------------------------------------------------------------- ignoring prompts once ending
 
-def test_prompts_are_delivered_while_the_session_is_live():
+def test_prompts_reach_the_turn_controller_while_the_session_is_live():
     async def go(env: Env):
-        relay, _ = await env.active(env.new_session())
+        s = env.new_session()
+        relay, _ = await env.active(s)
         await relay.prompt("hello santa")
         await relay.prompt("a partial", last=False)
-        await wait_for(lambda: len(env.prompts) == 2)
+        await wait_for(lambda: env.turn(s.ref).stats.discarded == 1 and env.turn(s.ref).stats.partial_dropped == 1)
 
     with running() as env:
         run(go(env))
@@ -575,13 +584,15 @@ def test_prompts_after_the_session_starts_ending_are_ignored_over_the_socket():
     async def go(env: Env):
         s = env.new_session()
         relay, call_sid = await env.active(s)
+        turn = env.turn(s.ref)
         await relay.prompt("before")
-        await wait_for(lambda: len(env.prompts) == 1)
+        await wait_for(lambda: turn.stats.discarded == 1)
+        live = env.state.registry.get(s.ref)
         env.state.end_session(s.ref, "hangup")  # ending begins
         await relay.prompt("after the goodbye")
         await relay.prompt("and another")
-        await asyncio.sleep(0.4)
-        assert len(env.prompts) == 1
+        await wait_for(lambda: live.ignored_prompts == 2)
+        assert turn.stats.discarded == 1 and turn.stats.accepted == 0  # the controller never saw them
 
     with running() as env:
         run(go(env))
@@ -591,39 +602,35 @@ def test_prompts_are_ignored_when_the_record_says_ended_even_if_the_flag_was_mis
     async def go(env: Env):
         s = env.new_session()
         relay, _ = await env.active(s)
+        live = env.state.registry.get(s.ref)
         env.store.end(s.ref, "dropped")  # ended by another path; the in-memory flag is not set
-        assert env.state.registry.get(s.ref).ending is False
+        assert live.ending is False
         await relay.prompt("late")
-        await asyncio.sleep(0.4)
-        assert env.prompts == []
-        assert env.state.registry.get(s.ref).ignored_prompts == 1
-        assert env.state.registry.get(s.ref).ending is True  # and now it is flagged
+        await wait_for(lambda: live.ignored_prompts == 1)
+        assert live.turn.stats.discarded == 0 and live.turn.stats.accepted == 0
+        assert live.ending is True  # and now it is flagged
+        assert live.turn.phase == "ended"
 
     with running() as env:
         run(go(env))
 
 
-def test_dispatch_ignores_a_prompt_when_ending_and_never_calls_the_handler():
+def test_dispatch_ignores_a_prompt_when_ending_and_never_reaches_the_controller():
     async def go():
-        seen: list[dict] = []
-
-        async def on_prompt(live, msg):
-            seen.append(msg)
-
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             deps = SimpleNamespace(auth_token=TEST_AUTH_TOKEN, public_base=PUBLIC, data_dir=Path(tmp), clip_base=CLIP, extra={})
-            st = create_app(deps, relay_handlers=RelayHandlers(on_prompt=on_prompt)).state.hfc
+            st = create_app(deps).state.hfc
             s = st.store().issue("judge_twilio", ttl_s=60)
             st.store().mark_connecting(s.ref, s.identity, sid())
             call = st.store().get(s.ref).call_sid
             st.store().mark_active(s.ref, call)
-            live = st.registry.start(s.ref, call, s.identity, None)
+            live = st.start_live(s.ref, call, s.identity, None)
             await _dispatch(st, live, {"type": "prompt", "voicePrompt": "hi", "last": True})
-            assert len(seen) == 1
+            assert live.turn.stats.discarded == 1  # reached the controller (button is off)
             live.ending = True
             for _ in range(3):
                 await _dispatch(st, live, {"type": "prompt", "voicePrompt": "hi", "last": True})
-            assert len(seen) == 1 and live.ignored_prompts == 3
+            assert live.turn.stats.discarded == 1 and live.ignored_prompts == 3
             assert live.accepts_prompts is False
 
     run(go())

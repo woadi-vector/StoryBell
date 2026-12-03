@@ -12,8 +12,8 @@ Defense in depth (author decision 2026-12-02): once a session starts ending, eve
 ignored. The registry flag is set synchronously when ending begins, and the session record is
 checked again on every prompt, so a prompt that arrives late never reaches a handler.
 
-This task routes messages. Turn assembly (2.4) and `run_turn()` (2.9) plug in through
-`RelayHandlers`. Message text is never logged.
+Prompts go to the call's TurnController (task 2.4), which keeps only final prompts that arrive while the
+Turn is listening. `run_turn()` (2.9) plugs in through `RelayHandlers`. Message text is never logged.
 """
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ async def _handle_setup(st: AppState, ws: WebSocket, msg: dict[str, Any] | None)
                 await refuse(ws, st, "refused_session")
                 return None
             log_event("relay", stage="setup", outcome="active")
-            return st.registry.start(ref, call_sid, identity, ws)
+            return st.start_live(ref, call_sid, identity, ws)
         # reconnect: the same call, still held by this process, and not ending.
         live = st.registry.get(ref)
         if (live is None or live.ending or live.call_sid != call_sid or live.identity != identity
@@ -145,10 +145,13 @@ async def _dispatch(st: AppState, live: LiveSession, msg: dict[str, Any]) -> boo
         if not live.accepts_prompts or st.session_ended(live.ref):
             live.ignored_prompts += 1
             st.registry.mark_ending(live.ref, live.end_cause or "dropped")
+            if live.turn is not None:
+                live.turn.end_nowait()
             log_event("relay", stage="prompt", outcome="ignored_ending")
             return True
-        if h.on_prompt:
-            await h.on_prompt(live, msg)
+        # Only a final prompt, and only while the Turn is listening, is ever kept (R2.4, R3.2).
+        if live.turn is not None:
+            await live.turn.prompt(msg.get("voicePrompt"), msg.get("last"))
         return True
     if kind == "interrupt":
         log_event("relay", cr_event="interrupt")

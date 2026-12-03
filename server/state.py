@@ -1,9 +1,9 @@
-"""Per-process application state: settings, the session store, and the live-call registry (task 2.3).
+"""Per-process application state: settings, the session store, and the live-call registry (tasks 2.3, 2.4).
 
 The registry is deliberately in memory. A relay reconnect is honoured only for a call this
 process still holds, so a restart loses every live call and each reconnect gets the goodbye
 (R16.6). The session record in SQLite decides whether a session may start; the registry decides
-whether a socket may resume.
+whether a socket may resume. It also holds the page's UI socket for each session.
 """
 from __future__ import annotations
 
@@ -14,15 +14,19 @@ from typing import Any
 from server.logging import log_event
 from server.sessions import SessionStore, SessionStoreError
 from server.settings import Settings
+from server.turn import TurnController, TurnTimers, state_message
 
 Handler = Callable[["LiveSession", dict[str, Any]], Awaitable[None]]
 
 
 @dataclass
 class RelayHandlers:
-    """Seams for later tasks. In task 2.3 every handler is optional and unset: the relay accepts the
-    connection and routes messages, and tasks 2.4 (turns) and 2.9 (run_turn, barge-in) fill these in."""
-    on_prompt: Handler | None = None
+    """Seams for later tasks. Every handler is optional. Task 2.4 owns Turn assembly; tasks 2.9 and 2.11
+    fill the pipeline, barge-in, and the end sequence in through these."""
+    on_turn: Callable[["LiveSession", str], Awaitable[None]] | None = None          # the joined, final text
+    on_empty_turn: Callable[["LiveSession"], Awaitable[None]] | None = None         # play an ask-again clip
+    on_tap_barge_in: Callable[["LiveSession"], Awaitable[None]] | None = None       # stop Santa on a tap
+    on_hangup: Callable[["LiveSession"], Awaitable[None]] | None = None             # goodbye sequence (2.11)
     on_interrupt: Handler | None = None
     on_info: Handler | None = None
     on_dtmf: Handler | None = None
@@ -35,6 +39,7 @@ class LiveSession:
     call_sid: str
     identity: str
     ws: Any = None                 # the attached relay socket, or None between reconnects
+    turn: TurnController | None = None
     ending: bool = False
     end_cause: str | None = None
     ignored_prompts: int = 0
@@ -49,6 +54,7 @@ class LiveSession:
 class Registry:
     def __init__(self) -> None:
         self._live: dict[str, LiveSession] = {}
+        self._ui: dict[str, Any] = {}
 
     def start(self, ref: str, call_sid: str, identity: str, ws: Any) -> LiveSession:
         live = LiveSession(ref=ref, call_sid=call_sid, identity=identity, ws=ws, generation=1)
@@ -67,6 +73,17 @@ class Registry:
     def detach(self, live: LiveSession, ws: Any) -> None:
         if live.ws is ws:
             live.ws = None
+
+    def attach_ui(self, ref: str, ws: Any) -> Any:
+        old, self._ui[ref] = self._ui.get(ref), ws
+        return old
+
+    def detach_ui(self, ref: str, ws: Any) -> None:
+        if self._ui.get(ref) is ws:
+            del self._ui[ref]
+
+    def ui(self, ref: str) -> Any:
+        return self._ui.get(ref)
 
     def mark_ending(self, ref: str, cause: str) -> None:
         live = self._live.get(ref)
@@ -94,10 +111,54 @@ class AppState:
             self._store = SessionStore(self.settings.data_dir / "sessions.db")
         return self._store
 
+    # ---- live calls ----
+    def start_live(self, ref: str, call_sid: str, identity: str, ws: Any) -> LiveSession:
+        """Register a live call and give it its Turn controller. Must run on the server's event loop."""
+        live = self.registry.start(ref, call_sid, identity, ws)
+        h = self.handlers
+
+        async def emit(state: str) -> None:
+            await self.push_state(ref, state)
+
+        def bind(fn):
+            return (lambda *a: fn(live, *a)) if fn else None
+
+        live.turn = TurnController(
+            timers=TurnTimers(self.settings.final_after_off_s, self.settings.max_turn_s),
+            emit=emit, on_turn=bind(h.on_turn), on_empty_turn=bind(h.on_empty_turn),
+            on_tap_barge_in=bind(h.on_tap_barge_in))
+        return live
+
+    async def push_state(self, ref: str, state: str) -> None:
+        """Send one enum state to the page, if it is connected. Nothing else ever goes down this channel."""
+        ws = self.registry.ui(ref)
+        if ws is None:
+            return
+        try:
+            await ws.send_text(state_message(state))
+        except Exception as e:  # a closed page must not break the call
+            log_event("ui", stage="push", outcome="failed", error_type=type(e).__name__)
+
+    async def hangup(self, live: LiveSession) -> None:
+        """The page's hang-up control. Task 2.11 replaces the default with the goodbye sequence: a goodbye
+        `play`, a bounded wait, then `end`. Until then the session just ends, with cause `hangup`."""
+        if live.ending:
+            return
+        self.registry.mark_ending(live.ref, "hangup")
+        if live.turn:
+            await live.turn.begin_ending()
+        if self.handlers.on_hangup:
+            await self.handlers.on_hangup(live)
+        else:
+            self.end_session(live.ref, "hangup")
+
     def end_session(self, ref: str, cause: str) -> bool:
         """End a session. The flag is set first, synchronously, so a prompt arriving a moment later is
         already refused. Then the record is closed (idempotent) and the live entry released."""
         self.registry.mark_ending(ref, cause)
+        live = self.registry.get(ref)
+        if live is not None and live.turn is not None:
+            live.turn.end_nowait()
         try:
             return self.store().end(ref, cause)
         except SessionStoreError as e:

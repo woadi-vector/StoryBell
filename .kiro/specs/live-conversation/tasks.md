@@ -110,7 +110,7 @@ Rules for every task:
   - `setup` and `reconnect` matching against the session record.
   - Isolation tests 1 to 5 from design section 5.
   - _Requirements: R1.3, R1.4, R1.5, R1.6, R16.4, R16.6_
-- [ ] **2.4 UI channel and Turn assembly.**
+- [x] **2.4 UI channel and Turn assembly.**
   - `server/ui_channel.py` uses an HMAC token bound to the session, a strict schema, and a 64-byte limit. It carries state messages down and `btn` and `hangup` up.
   - `server/turn.py` buffers final prompts while the button is on, ends the Turn on button-off or at `max_turn_ms`, waits `final_after_off_ms` for the last final prompt, and plays an ask-again clip for an empty Turn.
   - Prompts are discarded outside `listening`.

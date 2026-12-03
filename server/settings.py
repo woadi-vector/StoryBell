@@ -42,11 +42,19 @@ class Settings:
     max_message_bytes: int = 65536
     max_form_bytes: int = 16384
     max_junk_messages: int = 50
+    ui_token_secret: str | None = None
+    ui_token_ttl_s: int = 120
+    final_after_off_s: float = 1.5      # timing.app.final_after_off_ms
+    max_turn_s: float = 30.0            # timing.app.max_turn_ms
 
     @property
     def ready(self) -> bool:
         """True only when Twilio's signature can actually be checked."""
         return bool(self.auth_token) and _origin_ok(self.public_base)
+
+    @property
+    def ui_ready(self) -> bool:
+        return bool(self.ui_token_secret) and len(self.ui_token_secret) >= 16
 
     @property
     def public_origin(self) -> str:
@@ -63,10 +71,8 @@ class Settings:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
         e = os.environ if env is None else env
-        try:
-            wait = float(cfg.load().timing.app["goodbye_ms"]) / 1000.0
-        except Exception:  # config problems are reported by the config loader, not here
-            wait = DEFAULT_GOODBYE_WAIT_S
+        app = cfg.load().timing.app
+        wait = float(app["goodbye_ms"]) / 1000.0
         data_dir = Path(e.get("HFC_DATA_DIR") or "data")
         if not data_dir.is_absolute():
             data_dir = cfg.ROOT / data_dir
@@ -78,6 +84,10 @@ class Settings:
             voice=e.get("HFC_VOICE") or None,
             data_dir=data_dir,
             goodbye_wait_s=wait,
+            ui_token_secret=e.get("HFC_UI_TOKEN_SECRET") or None,
+            ui_token_ttl_s=int(app["ui_token_ttl_s"]),
+            final_after_off_s=float(app["final_after_off_ms"]) / 1000.0,
+            max_turn_s=float(app["max_turn_ms"]) / 1000.0,
         )
 
     @classmethod
@@ -94,4 +104,7 @@ class Settings:
             data_dir=Path(deps.data_dir),
             goodbye_wait_s=float(extra.get("goodbye_wait_s", 0.05)),
             setup_timeout_s=float(extra.get("setup_timeout_s", 2.0)),
+            ui_token_secret=extra.get("ui_token_secret", "test-ui-secret-not-real-0123456789"),
+            final_after_off_s=float(extra.get("final_after_off_s", 0.15)),
+            max_turn_s=float(extra.get("max_turn_s", 5.0)),
         )

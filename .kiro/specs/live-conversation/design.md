@@ -133,6 +133,13 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 - A reconnect replaces a stale socket for the same call. The registry is in memory, so a restart makes every reconnect play the goodbye.
 - The relay error codes 64104 and 64105 end the session. TTS codes do not.
 
+### Task 2.4 notes (2026-12-02)
+- **The last-final window is part of listening.** R2.4 says to discard any prompt that arrives while the session is not in the listening state. Design 6.1 also says to wait up to `final_after_off_ms` after button-off for the last final prompt. Both hold if the wait is read as the closing edge of the same Turn: internally the phase is `closing`, which prompts may still join, and the page is shown `thinking`. Every other phase discards. This is Kiro's reading; the author should confirm it.
+- **UI token:** `<ref>.<expiry>.<HMAC-SHA256>`, bound to one session, secret from `HFC_UI_TOKEN_SECRET` (at least 16 characters; missing or short means the channel refuses everything). It travels in the query string because browsers cannot set WebSocket headers. Deployment must turn off uvicorn's access log (`--no-access-log`), because that log would print the URL. Application logs never contain it, and the logging filter reduces third-party records to a stub.
+- **One page per session.** A second `/ui` connection replaces the first.
+- **Hang-up:** until task 2.11, the default is to end the session with cause `hangup` at once. 2.11 replaces it with the goodbye `play`, a bounded wait, then `end`.
+- **Not built yet:** `POST /api/test/session`, which `evals/driver.py` calls, and which would mint the UI token. No task lists it.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.
