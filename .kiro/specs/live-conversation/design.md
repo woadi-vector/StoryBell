@@ -170,12 +170,12 @@ The LiveKit and Deepgram-adapter pieces aren't used in M1. M2 and later sources 
 ### Task 2.8 notes (2026-12-03)
 - **Order:** local floor checks first (no model, no network), then the model screen. A local failure skips the model screen. Local categories: `promise`, `secrecy`, `watching`, `judgment`, `identifier_request`, `pressure`, `real_claim` (per mode), `echo` (identifiers the child said this Turn), `name_or_note` (R12.9), `floor_list` (Lane 1's lists applied to output), `format` (leaked JSON, `lane2`, markup, URLs), `audio_tag`, `length` (`max_reply_chars`), `empty`.
 - **"Are you real?" modes:** both modes fail "I'm a real person", "I'm not a computer", "as an AI", and similar. Keep-magic also fails flat claims either way ("I'm real", "I'm not real", "pretend Santa"); pretend-friend also fails "I'm the real Santa". The mode is `Settings.real_mode` (default `keep_magic`) until the persona task wires config.
-- **Audio tags:** a placeholder allowlist (`laughs`, `chuckles`, `warmly`, `cheerfully`) until the voice is chosen (task 3.6). Any other square-bracket text fails, which also stops redaction placeholders such as `[street]` and `[child]` from ever being spoken. Whispering is deliberately excluded.
+- **Audio tags (approved as placeholders by the author 2026-12-03):** `laughs`, `chuckles`, `warmly`, `cheerfully`. The final list is set at voice selection (task 3.6). `whispers` is excluded on purpose: a whispering Santa suggests secrecy, and the character must never invite a secret (R9.2). Any other square-bracket text fails, which also stops redaction placeholders such as `[street]` and `[child]` from ever being spoken.
 - **Model screen adapter:** strict `{"pass": bool, "category": str}` with exactly those two keys and a known category. A pass that names a problem, a timeout (`lane3_ms`), a provider error, or any other output is a fail.
 - **Pass token:** a reply that passes comes back as `Screened`, carrying an HMAC over its exact text under a per-process random key. `server/send_guard.py` is the only module that builds a relay `text` message (a grep test enforces it), and it sends only a `Screened` whose MAC verifies. Altered or forged text raises `UnscreenedText`. `play` needs an https URL; `end` takes no fields; every other type is refused. The relay's goodbye path and `AppState.send_relay` now go through the guard.
 - **Regenerate once:** `screen_with_regeneration` screens attempt 1, regenerates once if the budget allows, and otherwise (or if attempt 2 fails) returns no reply so the caller plays a safe clip. A model failure (no valid reply) counts as a failed attempt. It keeps every attempt's raw `lane2` field for the Lane 2 decision.
 - **Notes:** the note store's default checks are now the note checks plus Lane 3's local rules (R7.6).
-- **Open for the author: the two-sentence cap.** Section 6.6 lists a two-sentence cap, but task 2.8 does not, and many committed eval replies have three short sentences ("Ho ho! A monster with sparkly teeth? Tell me what happens next!"). A two-sentence cap would fail them. Kiro enforced `max_reply_chars` (160, R3.8) only, and left the sentence cap out until the author decides.
+- **No sentence cap (author decision 2026-12-03).** The two-sentence cap is dropped from section 6.6. Only the 160-character cap applies, because short exclamations are natural for this character and length is what matters.
 - **Eval fixture fixed:** `reply-length-capped` was meant to start with an over-length reply, but its 15 repetitions of "Ho ho ho!" came to 149 characters, under the cap, so the case never tested it. It now has 20 repetitions (199 characters).
 
 ### Access token (R1.1)
@@ -255,7 +255,7 @@ Under R12.9, the prompt holds no first name and no notes, and Lane 3 blocks any 
 
 ### 6.6 Lane 3
 
-Unchanged: local floor patterns, a two-sentence cap, the echo check, the R12.9 terms, and a model screen with the JSON schema `{pass, category}`. The whole reply is screened (P6). A failure regenerates once if the budget allows; otherwise a safe clip plays.
+Unchanged: local floor patterns, the 160-character `max_reply_chars` cap, the echo check, the R12.9 terms, and a model screen with the JSON schema `{pass, category}`. There is no sentence cap (author decision 2026-12-03: short exclamations are natural for this character, and length is what matters). The whole reply is screened (P6). A failure regenerates once if the budget allows; otherwise a safe clip plays.
 
 ### 6.7 Sending to Twilio and barge-in
 

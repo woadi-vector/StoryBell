@@ -226,6 +226,7 @@ Rules for every task:
   - The author picks a voice from Twilio's ElevenLabs catalog.
   - `tools/synth_clips.py --check-voice` confirms the same voice ID is available in the author's ElevenLabs account.
   - Record the voice ID, the v4 suffix, the settings, and the date in `character.toml`.
+  - Set the final audio-tag allowlist (placeholders: laughs, chuckles, warmly, cheerfully; never whispers, because it suggests secrecy).
   - If the voice isn't in the account, pick another one.
   - _Requirements: R12.8_
 - [ ] **3.7 AUTHORIZE: synthesize the clips.**
