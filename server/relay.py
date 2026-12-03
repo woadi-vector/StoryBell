@@ -24,6 +24,7 @@ from typing import Any
 
 from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
+from server import send_guard
 from server.logging import log_event
 from server.sessions import SessionStoreError
 from server.state import AppState, LiveSession
@@ -59,10 +60,11 @@ async def _recv_json(ws: WebSocket, st: AppState, timeout: float | None = None) 
 
 
 async def _send(ws: WebSocket, msg: dict[str, Any]) -> bool:
+    """`play` and `end` only, through the send guard (text needs a Lane 3 pass token)."""
     try:
         if ws.application_state != WebSocketState.CONNECTED:
             return False
-        await ws.send_text(json.dumps(msg, separators=(",", ":")))
+        await send_guard.send(ws, msg)
         return True
     except (WebSocketDisconnect, RuntimeError):
         return False

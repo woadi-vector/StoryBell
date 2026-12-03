@@ -139,7 +139,7 @@ Rules for every task:
   - An author-only CLI reader.
   - Tests cover: expiry, no copied word runs, harm blocks writing a note, general blocks writing none.
   - _Requirements: R7.4 to R7.10, R6.5_
-- [ ] **2.8 Lane 3 and the send guard.**
+- [x] **2.8 Lane 3 and the send guard.**
   - `server/guardian/lane3.py` runs local floor checks: promises, secrecy, watching, judgment, identifier requests, pressure, the "are you real" mode phrases, the echo check, the child's name and note terms, a `max_reply_chars` cap, and an audio-tag allowlist.
   - A model-screen adapter uses the `{pass, category}` schema. A timeout or error counts as a fail.
   - Regenerate once if the budget allows; otherwise play a safe clip.

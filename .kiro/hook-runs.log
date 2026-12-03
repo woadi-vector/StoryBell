@@ -26,3 +26,6 @@
 2026-12-03T13:26:05Z trigger=manual saved=- pytest=pass_(607_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/42_MOCK,_0_skipped)
 2026-12-03T14:39:38Z trigger=hook saved=server/alerts.py pytest=pass_(607_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
 2026-12-03T14:48:32Z trigger=manual saved=- pytest=pass_(617_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
+2026-12-03T14:53:12Z trigger=hook saved=server/guardian/lane3.py pytest=pass_(617_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
+2026-12-03T14:53:20Z trigger=hook saved=server/send_guard.py pytest=pass_(617_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
+2026-12-03T15:07:04Z trigger=manual saved=- pytest=pass_(723_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)

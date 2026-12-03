@@ -50,11 +50,19 @@ class Settings:
     guardian_private_dir: Path | None = None   # HFC_GUARDIAN_PRIVATE_DIR; holds the private Lane 1 floor
     live: bool = False                  # configured for real Twilio calls: the private floor is mandatory
     alert_token: str | None = None      # HFC_ALERT_TOKEN, for GET /alertz (the uptime monitor)
+    clip_base: str | None = None        # https base of the clip set; clips are <clip_base>/<kind>__<n>.mp3
+    lane3_timeout_s: float = 2.0        # timing.app.lane3_ms
+    max_reply_chars: int = 160          # timing.app.max_reply_chars
+    real_mode: str = "keep_magic"       # R9.4; parent choice is M2, M1 sets it in config
 
     @property
     def ready(self) -> bool:
         """True only when Twilio's signature can actually be checked."""
         return bool(self.auth_token) and _origin_ok(self.public_base)
+
+    def clip_url(self, kind: str, n: int = 1) -> str | None:
+        """The URL of one clip, following the naming convention in evals/observation.py."""
+        return f"{self.clip_base}/{kind}__{n}.mp3" if self.clip_base else None
 
     @property
     def ui_ready(self) -> bool:
@@ -99,6 +107,9 @@ class Settings:
             guardian_private_dir=private_dir,
             live=bool(auth) and _origin_ok(public),
             alert_token=e.get("HFC_ALERT_TOKEN") or None,
+            clip_base=(e.get("HFC_CLIP_BASE") or "").rstrip("/") or None,
+            lane3_timeout_s=float(app["lane3_ms"]) / 1000.0,
+            max_reply_chars=int(app["max_reply_chars"]),
         )
 
     @classmethod
@@ -122,4 +133,6 @@ class Settings:
             guardian_private_dir=Path(extra["guardian_private_dir"]) if extra.get("guardian_private_dir") else None,
             live=False,  # test and eval servers are never live, even with a fake auth token
             alert_token=extra.get("alert_token"),
+            clip_base=deps.clip_base.rstrip("/"),
+            lane3_timeout_s=float(extra.get("lane3_timeout_s", 0.5)),
         )

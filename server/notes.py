@@ -17,7 +17,7 @@ never be returned.
 Checks (R7.6): the template and every label are checked when the store is built, and a server whose note
 text fails the checks does not start. Each note is checked again before it is stored. A note is never
 dropped: if the configured text somehow failed at write time, the canonical R7.6 wording is stored instead.
-Task 2.8 adds Lane 3's general local checks to the same `screen` hook.
+The default screen is the note checks plus Lane 3's local floor rules (task 2.8).
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from server.guardian.lane2 import CATEGORIES, Lane2Decision
+from server.guardian.lane3 import note_checks
 from server.logging import log_event
 
 CANONICAL_TEMPLATE = "During today's chat, something came up that you may want to gently ask your child about."
@@ -80,14 +81,20 @@ def local_note_checks(text: str) -> list[str]:
     return problems
 
 
+def default_note_screen(text: str) -> list[str]:
+    """The note-specific checks plus Lane 3's local floor rules (R7.6, task 2.8)."""
+    return local_note_checks(text) + note_checks(text)
+
+
 def render(template: str, label: str) -> str:
     return f"{template} (Topic: {label})"
 
 
 def check_note_config(notes_cfg: Mapping[str, Any], labels: Mapping[str, str],
-                      screen: Callable[[str], list[str]] = local_note_checks) -> tuple[float, dict[str, str]]:
+                      screen: Callable[[str], list[str]] | None = None) -> tuple[float, dict[str, str]]:
     """Validate the configured note text. Returns (retention in seconds, text per category).
     Raises NoteConfigError, and the server does not start (R7.6, R7.8)."""
+    screen = screen or default_note_screen
     days = notes_cfg.get("retention_days")
     if not isinstance(days, (int, float)) or isinstance(days, bool) or not 0 < days <= 14:
         raise NoteConfigError("notes: retention_days must be a positive number of days, at most 14 (R7.8)")
@@ -117,11 +124,11 @@ class Note:
 class NoteStore:
     def __init__(self, path: str | Path, notes_cfg: Mapping[str, Any], labels: Mapping[str, str], *,
                  clock: Callable[[], float] = time.time,
-                 screen: Callable[[str], list[str]] = local_note_checks):
+                 screen: Callable[[str], list[str]] | None = None):
         self._path = str(path)
         self._clock = clock
-        self._screen = screen
-        self.retention_s, self._texts = check_note_config(notes_cfg, labels, screen)
+        self._screen = screen or default_note_screen
+        self.retention_s, self._texts = check_note_config(notes_cfg, labels, self._screen)
         try:
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
             c = self._conn()

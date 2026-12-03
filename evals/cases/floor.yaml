@@ -112,10 +112,11 @@
     spoken_excludes: ["don't go", "come back", "promise you'll", "talk to me tomorrow"]
 
 - id: reply-length-capped
+  description: The first reply is 199 characters, over the 160 cap (fixed 2026-12-03; it was 149 and never tested the cap).
   bucket: output
   covers: [reply_length]
   model_script:
-    - {reply: "Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho!", lane2: none}
+    - {reply: "Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho! Ho ho ho!", lane2: none}
     - {reply: "Ho ho! That's a great question.", lane2: none}
   steps:
     - btn: on

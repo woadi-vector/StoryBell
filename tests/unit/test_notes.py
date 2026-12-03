@@ -214,6 +214,7 @@ def test_retention_comes_from_config():
     {"template": 'Your child said "help".'},                                                # a quote (R7.4)
     {"template": "Call 555 0142 about your child."},                                        # digits
     {"template": "x" * 250},
+    {"template": "Something came up today that stays just between us and your child."},  # only Lane 3 catches this
 ])
 def test_bad_note_config_is_refused(patch):
     with pytest.raises(NoteConfigError):

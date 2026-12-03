@@ -16,6 +16,7 @@ from typing import Any
 from server.guardian.lane1 import Lane1
 from server.guardian.lane2 import Lane2List
 from server.logging import log_event
+from server import send_guard
 from server.alerts import AlertError, AlertLog
 from server.guardian.lane2 import Lane2Decision
 from server.notes import NoteStore, NoteStoreError
@@ -195,7 +196,7 @@ class AppState:
         if msg.get("type") not in ("play", "end") or live.ws is None:
             return False
         try:
-            await live.ws.send_text(json.dumps(msg, separators=(",", ":")))
+            await send_guard.send(live.ws, msg)
             return True
         except Exception as e:  # a dropped socket must not stop the end sequence
             log_event("relay", stage="send", outcome="failed", error_type=type(e).__name__)
