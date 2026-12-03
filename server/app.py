@@ -23,7 +23,11 @@ from server import config as cfg
 from server import api, relay, ui_channel, webhooks
 from server.guardian.lane1 import load_lane1
 from server.guardian.lane2 import load_lane2
+from server.guardian.lane3 import Lane3
+from server.model import ModelAdapter, ModelConfigError, make_provider
 from server.notes import NoteStoreError, check_note_config, purge_forever
+from server.providers.mock_model import MockModel
+from server.providers.mock_screen import MockScreen
 from server.settings import Settings
 from server.state import AppState, RelayHandlers
 
@@ -56,6 +60,14 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
     lane1 = load_lane1(guardian, private_dir=settings.guardian_private_dir, live=settings.live)
     lane2 = load_lane2(guardian)
     check_note_config(guardian.get("notes", {}), guardian.get("lane2", {}).get("labels", {}))  # fail closed (R7.6)
+    # Model and Lane 3 screen. Test and eval servers bring their scripted mocks; otherwise the mock is the only
+    # provider until task 3.4, and any other MODEL_PROVIDER is refused here (task 3.3).
+    model = ModelAdapter(make_provider(test_model=getattr(test_deps, "model", None)),
+                         timeout_s=settings.model_timeout_s, max_reply_chars=settings.max_reply_chars)
+    lane3 = Lane3(getattr(test_deps, "screen", None) or MockScreen(), timeout_s=settings.lane3_timeout_s, lane1=lane1)
+    if settings.live and (isinstance(model.provider, MockModel) or isinstance(lane3.provider, MockScreen)):
+        # A real call must never be answered by a scripted model or screened only by a stub (task 3.3).
+        raise ModelConfigError("a live server needs a real model and screen provider (chosen in task 3.4)")
     @contextlib.asynccontextmanager
     async def lifespan(app_: Starlette):
         # The hourly note purge (R7.8). Notes are also purged on every write and read.
@@ -79,7 +91,7 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
         WebSocketRoute("/ui", ui_channel.ui_endpoint),
     ])
     app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2,
-                             guardian_cfg=guardian)
+                             guardian_cfg=guardian, model=model, lane3=lane3)
     return app
 
 

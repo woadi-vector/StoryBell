@@ -114,6 +114,8 @@ class AppState:
     lane1: Lane1 | None = None
     lane2: Lane2List | None = None
     guardian_cfg: dict[str, Any] | None = None
+    model: Any = None          # server.model.ModelAdapter
+    lane3: Any = None          # server.guardian.lane3.Lane3
     _store: SessionStore | None = None
     _notes: NoteStore | None = None
     _options: dict[str, dict[str, Any]] = field(default_factory=dict)   # per-session, in memory only

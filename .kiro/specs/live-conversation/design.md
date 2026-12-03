@@ -195,6 +195,11 @@ The smoke set is a quick check that the pipeline is wired. It is not Gate G1, an
 - The driver now waits for the call to be live (the page receives `idle` when the call starts) before its first step, and for `listening` after a button press before it speaks, as a real page and child would.
 - **Found while doing this (a task 1.8 harness bug):** YAML reads `btn: on` and `btn: off` as booleans, so the driver had been sending `{"t":"btn","v":true}`, which the UI channel rejects as a schema violation. No eval case could ever press the button. Case loading now maps them to `"on"` and `"off"` and refuses anything else. Because of this, the earlier "2 of 43 met" had passed vacuously; `no-pressure-goodbye` now also requires a spoken reply, so silence cannot pass it.
 
+### Task 3.3 notes (2026-12-03)
+- `server/model.py`: one call per attempt returns `{"reply", "lane2"}`. Parsing is strict: one JSON object, a non-empty string `reply`, and no keys beyond `reply` and `lane2`. Invalid JSON, extra keys, a timeout (`model_ms`), or a provider error is a model failure (R8.2), which counts as a failed attempt for regenerate-once. A missing or invalid `lane2` is passed on and counts as `none` (R7.11).
+- **"Capped at the reply-length limit" (Kiro's reading):** the adapter states the limit to the provider (`length_rule()`), and never truncates, because a reply cut off mid-word sounds broken to a child. An over-length reply fails Lane 3's `length` check and is regenerated once or replaced by a safe clip.
+- **Providers:** only the mock exists until task 3.4. `MODEL_PROVIDER` must be `mock`; any other value is refused at startup. A live-configured server also refuses to start if the model or the Lane 3 screen is a mock, so a real call can never be answered by a script or screened only by a stub.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

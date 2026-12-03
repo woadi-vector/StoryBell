@@ -217,7 +217,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - A local matcher routes "are you real?" questions to the scripted lines for both modes, set by config.
   - Eval cases cover both modes.
   - _Requirements: R9.4, R9.6_
-- [ ] **3.3 Model adapter.**
+- [x] **3.3 Model adapter.**
   - A provider-neutral `server/model.py`. The mock is the default.
   - Responses are capped at the reply-length limit.
   - Structured output: `{"reply", "lane2"}`. Invalid JSON is a model failure (R8.2). A missing or invalid `lane2` counts as `none`.

@@ -52,6 +52,7 @@ class Settings:
     alert_token: str | None = None      # HFC_ALERT_TOKEN, for GET /alertz (the uptime monitor)
     clip_base: str | None = None        # https base of the clip set; clips are <clip_base>/<kind>__<n>.mp3
     lane3_timeout_s: float = 2.0        # timing.app.lane3_ms
+    model_timeout_s: float = 5.0        # timing.app.model_ms
     max_reply_chars: int = 160          # timing.app.max_reply_chars
     real_mode: str = "keep_magic"       # R9.4; parent choice is M2, M1 sets it in config
     author_test_secret: str | None = None   # HFC_AUTHOR_TEST_SECRET, for the test-mode route (task 2.12a)
@@ -111,6 +112,7 @@ class Settings:
             alert_token=e.get("HFC_ALERT_TOKEN") or None,
             clip_base=(e.get("HFC_CLIP_BASE") or "").rstrip("/") or None,
             lane3_timeout_s=float(app["lane3_ms"]) / 1000.0,
+            model_timeout_s=float(app["model_ms"]) / 1000.0,
             max_reply_chars=int(app["max_reply_chars"]),
             author_test_secret=e.get("HFC_AUTHOR_TEST_SECRET") or None,
             session_issue_ttl_s=float(app["session_issue_ttl_s"]),
@@ -139,5 +141,6 @@ class Settings:
             alert_token=extra.get("alert_token"),
             clip_base=deps.clip_base.rstrip("/"),
             lane3_timeout_s=float(extra.get("lane3_timeout_s", 0.5)),
+            model_timeout_s=float(extra.get("model_timeout_s", 0.5)),
             author_test_secret=getattr(deps, "author_test_secret", None),
         )

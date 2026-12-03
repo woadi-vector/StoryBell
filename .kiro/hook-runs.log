@@ -35,3 +35,5 @@
 2026-12-03T17:14:39Z trigger=manual saved=- pytest=pass_(756_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(2/43_MOCK,_0_skipped)
 2026-12-03T17:20:29Z trigger=manual saved=- pytest=pass_(757_passed,_0_failed) offline-proofs=pass_(18/18) mock-smoke=not_met_(0/5_MOCK,_0_skipped)
 2026-12-03T17:23:38Z trigger=manual saved=- pytest=pass_(757_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
+2026-12-03T17:26:11Z trigger=hook saved=server/model.py pytest=pass_(757_passed,_0_failed) offline-proofs=pass_(18/18) mock-smoke=not_met_(0/5_MOCK,_0_skipped)
+2026-12-03T17:30:26Z trigger=manual saved=- pytest=pass_(791_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
