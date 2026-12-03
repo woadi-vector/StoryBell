@@ -16,7 +16,7 @@ from typing import Any
 from server.guardian.lane1 import Lane1
 from server.guardian.lane2 import Lane2List
 from server.logging import log_event
-from server import send_guard
+from server import clips, send_guard
 from server.alerts import AlertError, AlertLog
 from server.guardian.lane2 import Lane2Decision
 from server.notes import NoteStore, NoteStoreError
@@ -25,7 +25,7 @@ from server.settings import Settings
 from server.turn import TurnController, TurnTimers, state_message
 
 Handler = Callable[["LiveSession", dict[str, Any]], Awaitable[None]]
-# The goodbye clip for each end cause (clip naming in evals/observation.py; task 2.11 adds the rest).
+# The goodbye clip for each end cause (clip naming in evals/observation.py).
 GOODBYE_CLIPS = {"hangup": "goodbye_hangup", "error": "goodbye_error", "idle": "goodbye_idle", "limit": "goodbye_cap",
                  "goodbye": "goodbye_child", "time_limit": "goodbye_cap", "dropped": "goodbye_error"}
 
@@ -57,6 +57,11 @@ class LiveSession:
     reply_gen: int = 0             # bumped per Turn and on barge-in; a reply is sent only if its number is current
     real_asks: int = 0             # "are you real?" asks this session, for the keep-magic escalation (R9.4)
     history: list = field(default_factory=list)   # redacted, names replaced, this session and process only
+    clip_last: dict = field(default_factory=dict)  # last clip number played per kind, for rotation (R10.5)
+    recoveries: int = 0            # recovery clips in a row; a spoken reply resets it (R10.8)
+    tts_down_since: float | None = None   # first TTS error since TTS last worked (R10.7)
+    reply_spoken_clean: bool = False      # a reply was sent and no TTS error has followed it
+    idle_task: Any = None          # the idle-timeout timer (R16.3)
     generation: int = 0            # bumped on every attach, so a replaced socket can tell it was replaced
 
     @property
@@ -154,6 +159,7 @@ class AppState:
         h = self.handlers
 
         async def emit(state: str) -> None:
+            self.arm_idle(live, state)
             await self.push_state(ref, state)
 
         def bind(fn):
@@ -164,8 +170,32 @@ class AppState:
             emit=emit, on_turn=bind(h.on_turn), on_empty_turn=bind(h.on_empty_turn),
             on_tap_barge_in=bind(h.on_tap_barge_in))
         # Tell the page the call is live, so it knows the button now works (and the eval harness knows when to start).
+        self.arm_idle(live, "idle")
         asyncio.ensure_future(self.push_state(ref, "idle"))
         return live
+
+    def arm_idle(self, live: LiveSession, state: str) -> None:
+        """Idle timeout (R16.3): restarted on every page-state change, and stopped while the child is talking
+        (`listening`) or the call is ending. If no state change happens for `idle_timeout_s`, Santa says the idle
+        goodbye. Arming in `thinking` and `speaking` too is a backstop in case speaker events never arrive."""
+        if live.idle_task is not None:
+            live.idle_task.cancel()
+            live.idle_task = None
+        if live.ending or state in ("listening", "ending", "ended"):
+            return
+        live.idle_task = asyncio.ensure_future(self._idle_after(live))
+
+    async def _idle_after(self, live: LiveSession) -> None:
+        await asyncio.sleep(max(0.0, self.settings.idle_timeout_s))
+        if live.ending or self.registry.get(live.ref) is not live:
+            return
+        live.idle_task = None   # this task is about to end the session; it must not cancel itself
+        log_event("session", stage="idle", outcome="timeout")
+        await self.goodbye_and_end(live, "idle")
+
+    def clip_for(self, live: LiveSession, kind: str) -> str | None:
+        """The URL of the next clip of this kind for this session, rotated so none repeats back to back (R10.5)."""
+        return self.settings.clip_url(kind, clips.next_index(kind, live.clip_last))
 
     async def push_state(self, ref: str, state: str) -> None:
         """Send one enum state to the page, if it is connected. Nothing else ever goes down this channel."""
@@ -194,6 +224,9 @@ class AppState:
         already refused. Then the record is closed (idempotent) and the live entry released."""
         self.registry.mark_ending(ref, cause)
         live = self.registry.get(ref)
+        if live is not None and live.idle_task is not None:
+            live.idle_task.cancel()
+            live.idle_task = None
         if live is not None and live.turn is not None:
             live.turn.end_nowait()
         try:
@@ -222,7 +255,7 @@ class AppState:
 
     async def goodbye_and_end(self, live: LiveSession, cause: str) -> None:
         """The goodbye path (design 6.9): stop accepting prompts, play the goodbye clip, wait at most
-        `goodbye_wait_s`, send `end`, and close the session. Task 2.11 adds per-cause goodbye clips."""
+        `goodbye_wait_s`, send `end` with the cause, and close the session. Each cause has its own goodbye clip."""
         self.registry.mark_ending(live.ref, cause)
         live.reply_gen += 1   # nothing still in flight for a reply is sent after this
         if live.turn:

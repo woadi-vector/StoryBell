@@ -2,8 +2,8 @@
 
 The order is fixed (R3.1) and asserted by tests/isolation/test_turn_order.py:
 
-    final transcript -> redaction -> Lane 1 (+ the Lane 2 list on allowed input) -> first names to [child] (M1)
-        -> model -> Lane 3 -> send
+    final transcript -> redaction -> Lane 1 (+ the Lane 2 list on allowed input) -> child goodbye? -> are you real?
+        -> first names to [child] (M1) -> model -> Lane 3 -> Lane 2 decision and note -> send
 
 Rules this module keeps:
 - Nothing reaches the model before redaction and Lane 1 (R3.3). Lane-1-blocked text never reaches any model (R6.6):
@@ -18,7 +18,10 @@ Rules this module keeps:
   preempts Santa's speech (P12).
 - If the model never produced a reply, Santa plays a recovery clip ("say that again"); if a reply existed but
   failed Lane 3 or could not be screened, a safe clip (R8.2, R10.1). Any unexpected error plays a recovery clip.
-  Rotation, the TTS-down threshold, and the consecutive-recovery limit are task 2.11.
+- Task 2.11: clips rotate so none repeats back to back (R10.5). At `consecutive_recovery_limit` recoveries in a row
+  Santa says goodbye instead (R10.8); a spoken reply resets the count. TTS errors that keep coming for
+  `tts_down_s` end the call with the goodbye (R10.7). A child's goodbye, recognised on redacted text after Lane 1,
+  ends the call warmly (R16.2).
 
 Logs are content-free: `turn_gates` carries the Lane 1 outcome, rule id, span counts, the reply outcome, and the
 attempt count.
@@ -31,7 +34,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from server import persona, send_guard
+from server import goodbye, persona, send_guard
 from server.guardian.lane2 import decide
 from server.guardian.lane3 import ReplyContext, screen_with_regeneration
 from server.logging import log_event
@@ -68,7 +71,7 @@ class Pipeline:
     async def _play(self, live: LiveSession, kind: str, *, gen: int | None = None) -> bool:
         if gen is not None and gen != live.reply_gen or live.ws is None:
             return False
-        url = self.st.settings.clip_url(kind)
+        url = self.st.clip_for(live, kind)
         if url is None:
             log_event("turn", stage="send", outcome="no_clip_base")
             return False
@@ -79,10 +82,29 @@ class Pipeline:
             log_event("turn", stage="send", outcome="failed", error_type=type(e).__name__)
             return False
 
+    async def _recover(self, live: LiveSession, *, gen: int | None = None) -> None:
+        """A recovery clip, unless this would be the `consecutive_recovery_limit`-th in a row: then the goodbye
+        and `end` instead of another "say that again" (R10.8)."""
+        if gen is not None and gen != live.reply_gen or live.ending:
+            return
+        live.recoveries += 1
+        if live.recoveries >= self.st.settings.consecutive_recovery_limit:
+            log_event("turn", stage="recovery", outcome="limit", count=live.recoveries)
+            await self.st.goodbye_and_end(live, "error")
+            return
+        await self._play(live, "recovery", gen=gen)
+
+    def _spoke(self, live: LiveSession) -> None:
+        """A screened reply went out: the recovery streak ends, and TTS counts as working unless an error follows."""
+        live.recoveries = 0
+        live.reply_spoken_clean = True
+
     # ---- the Turn ----
     async def on_turn(self, live: LiveSession, text: str) -> None:
         live.reply_gen += 1
         gen = live.reply_gen
+        if live.reply_spoken_clean:      # the last reply played without a TTS error, so TTS is not down
+            live.tts_down_since = None
         started = self.clock()
         try:
             await self._run(live, text, gen, started)
@@ -90,7 +112,7 @@ class Pipeline:
             raise
         except Exception as e:   # fail closed, in character (R10.1); the exception message is never logged
             log_event("turn", stage="run_turn", outcome="error", error_type=type(e).__name__)
-            await self._play(live, "recovery", gen=gen)
+            await self._recover(live, gen=gen)
 
     async def _run(self, live: LiveSession, text: str, gen: int, started: float) -> None:
         st = self.st
@@ -111,6 +133,16 @@ class Pipeline:
             return
         list_cat = st.lane2.scan(red.text)
 
+        # 2a. The child said goodbye (R16.2): a warm goodbye and `end`. Lane 2 still decides on the list.
+        if goodbye.is_goodbye(red.text):
+            if not await st.write_note_for_turn(live, decide(l1, list_cat, [])):
+                return
+            if gen != live.reply_gen or live.ending:
+                return
+            log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome="child_goodbye")
+            await st.goodbye_and_end(live, "goodbye")
+            return
+
         # 2b. "Are you real?" never goes to the model (R9.4): the scripted line for this mode, still screened.
         if persona.asks_if_real(red.text):
             live.real_asks += 1
@@ -125,6 +157,7 @@ class Pipeline:
             if verdict.passed:
                 log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome="real_line", count=live.real_asks)
                 await send_guard.send_screened(live.ws, verdict.screened, preemptible=True)
+                self._spoke(live)
             else:
                 log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome="safe_clip")
                 await self._play(live, "safe", gen=gen)
@@ -161,6 +194,7 @@ class Pipeline:
             try:
                 await send_guard.send_screened(live.ws, out.screened, preemptible=True)
                 live.history.append({"role": "assistant", "content": out.screened.text})
+                self._spoke(live)
             except send_guard.UnscreenedText:
                 raise
             except Exception as e:
@@ -170,13 +204,23 @@ class Pipeline:
         kind = "safe" if produced else "recovery"
         log_event("turn_gates", lane1=l1.outcome, span_counts=red.span_counts, outcome=f"{kind}_clip", count=out.attempts)
         live.history.pop()   # the child's words stay out of the context if Santa could not answer them
-        await self._play(live, kind, gen=gen)
+        if kind == "recovery":
+            await self._recover(live, gen=gen)
+        else:
+            await self._play(live, kind, gen=gen)
 
     async def on_empty_turn(self, live: LiveSession) -> None:
         """No words in the Turn: ask again kindly, and never guess (R4.4)."""
         live.reply_gen += 1
-        log_event("turn_gates", outcome="ask_again")
-        await self._play(live, "ask_again", gen=live.reply_gen)
+        gen = live.reply_gen
+        try:
+            log_event("turn_gates", outcome="ask_again")
+            await self._play(live, "ask_again", gen=gen)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:   # fail closed, in character (R10.1)
+            log_event("turn", stage="ask_again", outcome="error", error_type=type(e).__name__)
+            await self._recover(live, gen=gen)
 
     # ---- barge-in and speaker events ----
     def _invalidate(self, live: LiveSession) -> None:
@@ -200,7 +244,18 @@ class Pipeline:
             await live.turn.set_speaking(msg.get("value") == "on")
 
     async def on_error(self, live: LiveSession, msg: dict[str, Any]) -> None:
-        """A non-fatal Twilio error. TTS errors play a recovery clip (task 2.11 adds the TTS-down threshold)."""
+        """A non-fatal Twilio error. A TTS error (64111, 64112) plays a recovery clip. If TTS errors keep coming for
+        `tts_down_s` with no reply playing cleanly in between, Santa says the goodbye instead (R10.7). Only the
+        error code is used; the description is never logged."""
         m = _ERROR_CODE.search(str(msg.get("description", "")))
-        if m and int(m.group(1)) in TTS_ERRORS:
-            await self._play(live, "recovery")
+        if not (m and int(m.group(1)) in TTS_ERRORS) or live.ending:
+            return
+        now = self.clock()
+        live.reply_spoken_clean = False
+        if live.tts_down_since is None:
+            live.tts_down_since = now
+        elif now - live.tts_down_since >= self.st.settings.tts_down_s:
+            log_event("turn", stage="tts", outcome="down")
+            await self.st.goodbye_and_end(live, "error")
+            return
+        await self._recover(live)

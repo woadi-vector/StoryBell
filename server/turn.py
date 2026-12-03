@@ -187,7 +187,7 @@ class TurnController:
                     log_event("turn", stage="handoff", outcome="no_handler")
         except asyncio.CancelledError:
             raise
-        except Exception as e:  # recovery clips are task 2.11; here the error is only recorded
+        except Exception as e:  # the pipeline's handlers catch their own errors and play a recovery clip; last resort
             log_event("turn", stage="handoff", outcome="failed", error_type=type(e).__name__)
         if self.phase == "thinking" and self._gen == gen:
             await self._set("idle")

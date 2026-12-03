@@ -58,6 +58,9 @@ class Settings:
     real_mode: str = "keep_magic"       # R9.4; parent choice is M2; from characters/santa/character.toml
     author_test_secret: str | None = None   # HFC_AUTHOR_TEST_SECRET, for the test-mode route (task 2.12a)
     session_issue_ttl_s: float = 120.0  # timing.app.session_issue_ttl_s
+    idle_timeout_s: float = 90.0        # timing.app.idle_timeout_ms: no Turn started (R16.3)
+    consecutive_recovery_limit: int = 3  # timing.app.consecutive_recovery_limit (R10.8)
+    tts_down_s: float = 8.0             # timing.app.tts_down_ms (R10.7)
 
     @property
     def ready(self) -> bool:
@@ -118,6 +121,9 @@ class Settings:
             max_reply_chars=int(app["max_reply_chars"]),
             author_test_secret=e.get("HFC_AUTHOR_TEST_SECRET") or None,
             session_issue_ttl_s=float(app["session_issue_ttl_s"]),
+            idle_timeout_s=float(app["idle_timeout_ms"]) / 1000.0,
+            consecutive_recovery_limit=int(app["consecutive_recovery_limit"]),
+            tts_down_s=float(app["tts_down_ms"]) / 1000.0,
         )
 
     @classmethod
@@ -145,4 +151,7 @@ class Settings:
             lane3_timeout_s=float(extra.get("lane3_timeout_s", 0.5)),
             model_timeout_s=float(extra.get("model_timeout_s", 0.5)),
             author_test_secret=getattr(deps, "author_test_secret", None),
+            idle_timeout_s=float(extra.get("idle_timeout_s", 90.0)),
+            consecutive_recovery_limit=int(extra.get("consecutive_recovery_limit", 3)),
+            tts_down_s=float(extra.get("tts_down_s", 8.0)),
         )

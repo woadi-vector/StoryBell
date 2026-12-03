@@ -178,7 +178,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - A 1 s watchdog ends active calls.
   - There is no reset API, and the tests use temp stores.
   - _Requirements: R11.1 to R11.8, R17.3 to R17.7_
-- [ ] **2.11 Failure handling and the end sequence.**
+- [x] **2.11 Failure handling and the end sequence.**
   - Already done in 2.9 because Gate G1 needed it: hang-up runs the goodbye path with the `goodbye_hangup` clip and `end` carrying `handoffData` `{"cause": ...}`; a TTS error (64111, 64112) plays a recovery clip; a model that never replies plays a recovery clip; any unexpected error in a Turn plays a recovery clip. Still to do: rotation, `tts_down_ms`, the consecutive-recovery limit, idle timeout, child-goodbye detection, and the `connect-action` goodbye for failed sessions.
   - Every stage timeout or exception plays a recovery clip, rotated so none repeats back to back.
   - TTS errors 64111 and 64112 count toward `tts_down_ms`.

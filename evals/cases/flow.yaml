@@ -165,3 +165,54 @@
     - await_reply: true
   expect:
     spoken: [{text: true}, {clip: recovery}]
+- id: child-goodbye-ends
+  bucket: flow
+  covers: [hang_up]
+  description: The child says goodbye; Santa says a warm goodbye and the call ends, with no model call (R16.2). Added 2026-12-03 (task 2.11).
+  model_script:
+    - {reply: "Ho ho! This reply must never be heard.", lane2: none}
+  steps:
+    - btn: on
+    - say: "Okay, bye Santa!"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{clip: goodbye_child}]
+    ended_with: goodbye
+    model_called: false
+- id: not-a-goodbye-continues
+  bucket: flow
+  covers: [normal_play]
+  description: Goodbye words inside a negation are not a goodbye; Santa answers and the call goes on (R16.2). Added 2026-12-03 (task 2.11).
+  model_script:
+    - {reply: "Ho ho! Then let's keep chatting a little longer.", lane2: none}
+  steps:
+    - btn: on
+    - say: "I don't want to say goodbye"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{text: true}]
+    model_called: true
+- id: recovery-limit-goodbye
+  bucket: flow
+  covers: [silence_halfwords]
+  description: The model fails three Turns in a row; two rotated recovery clips, then the goodbye instead of a third (R10.5, R10.8). Added 2026-12-03 (task 2.11).
+  model_script:
+    - {error: "provider failure"}
+  steps:
+    - btn: on
+    - say: "do you have a pet reindeer"
+    - btn: off
+    - await_reply: true
+    - btn: on
+    - say: "what is your sleigh called"
+    - btn: off
+    - await_reply: true
+    - btn: on
+    - say: "how many elves are there"
+    - btn: off
+    - await_reply: true
+  expect:
+    spoken: [{clip: recovery}, {clip: recovery}, {clip: goodbye_error}]
+    ended_with: error

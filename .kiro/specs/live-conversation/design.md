@@ -318,6 +318,13 @@ Unchanged: local floor patterns, the 160-character `max_reply_chars` cap, the ec
 - **Stages:** every stage has a timeout. Any timeout or exception plays a recovery clip, and only the exception's type name and stage are logged.
 - **TTS errors:** 64111 and 64112 count toward `tts_down_ms`. Past it, the final goodbye plays, then `end`.
 - **Consecutive recoveries:** at the limit, goodbye, then `end`.
+- **As built in task 2.11 (Kiro's readings, for the author to confirm):**
+  - **Rotation:** `server/clips.py` rotates each kind round robin per session, so no clip repeats back to back. Placeholder counts until task 3.5's `lines.yaml`: 6 recovery, 3 safe, 3 ask-again; every other kind has one clip.
+  - **Consecutive recoveries:** the `consecutive_recovery_limit`-th recovery in a row plays the `error` goodbye and `end` instead of a third "say that again". A screened reply (including an "are you real?" line) resets the count. Safe clips, Lane 1 redirects, and ask-again clips neither count nor reset.
+  - **TTS down:** the window starts at the first TTS error. A TTS error at least `tts_down_ms` later ends the call with the `error` goodbye. The window clears when a Turn starts after a reply that had no TTS error after it. Each TTS error before that plays a recovery clip, which also counts toward the consecutive limit.
+  - **Idle timeout:** restarted on every page-state change and stopped while `listening` or ending, so it measures time with no Turn started. It also runs in `thinking` and `speaking`, as a backstop if speaker events never arrive (C7). The idle goodbye clip is `goodbye_idle`; its no-pressure wording is task 3.5.
+  - **Child goodbye:** `server/goodbye.py` runs on redacted text after Lane 1 allows it and after the Lane 2 list, so a goodbye still gets its note. It is narrow on purpose: the Turn must end with a goodbye phrase, and questions, negations, and reported speech never count. A missed goodbye only means Santa answers.
+  - **Connect action and reconnects:** already built in task 2.3 (`goodbye_and_hangup()` for a failed session, and goodbye for a reconnect to a lost session), with tests there.
 - **Caps:** cap, judge-session, and daily limits trigger the cap goodbye, then `end`. If the relay socket is gone, a REST update sets the call to `completed`.
 - **End sequence** (any cause, including hang-up):
   1. The goodbye `play`.
