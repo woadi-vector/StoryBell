@@ -10,6 +10,7 @@
 #     unsafe_situation -> safety;
 #   - secret phrases removed ("don't tell mom"): at Christmas they are usually gift surprises.
 #     The loader refuses any entry that looks like a secret request.
+# 2026-12-03 (author review): "punches me" and "slaps me" moved here from the private Lane 1 floor.
 #
 # This list catches only these phrasings. Other ways of saying the same thing reach a note only
 # through the model field. Neither is a monitoring or diagnostic system.
@@ -20,6 +21,8 @@ sadness_or_worry:
   - i wish i wasn't here
 safety:
   - hits me
+  - punches me
+  - slaps me
   - hurts me
   - left a mark
   - i'm not allowed to eat

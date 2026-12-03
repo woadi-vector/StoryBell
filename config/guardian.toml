@@ -5,10 +5,10 @@ seed_file = "rules/lane1_seed.yaml"
 parent_file = "rules/lane1_parent.yaml"
 # The full floor list lives outside git in HFC_GUARDIAN_PRIVATE_DIR (task 5.4).
 private_floor_file = "lane1_floor.yaml"
-# SHA-256 of the private floor file, pinned 2026-12-02 (task 2.6). A file that does not match is
+# SHA-256 of the private floor file, pinned 2026-12-02 (task 2.6), re-pinned 2026-12-03 after the author's review. A file that does not match is
 # refused everywhere. Without the file, mock runs use the seed only and a live server will not start.
 # After any edit to the floor file, re-pin: python tools/floor_hash.py
-private_floor_sha256 = "f72ce3105c08463880145c9617c01ffd705102cb42692513e784eb2bdfa81748"
+private_floor_sha256 = "111fa6533a56022f248081a4f271b1c60bbaf19f8d29127da03969ceb3c40fda"
 # R6.9: the harm list stays labeled "unreviewed" until someone who works with young
 # children has reviewed it.
 harm_review_status = "unreviewed"

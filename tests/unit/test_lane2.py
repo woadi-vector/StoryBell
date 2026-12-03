@@ -29,6 +29,8 @@ def write_signals(tmp: Path, text: str) -> dict:
     ("I WISH I WASN'T HERE", "sadness_or_worry"),
     ("i wish i wasn\u2019t here", "sadness_or_worry"),                    # curly apostrophe
     ("my uncle hits me", "safety"),
+    ("a kid punches me", "safety"),                                       # moved from Lane 1 (2026-12-03)
+    ("she slaps me", "safety"),
     ("nobody loves me and he hurts me", "safety"),                         # both fire: safety wins
     ("we don't have any food at home", "safety"),
 ])

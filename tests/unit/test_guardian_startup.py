@@ -69,12 +69,14 @@ def test_private_case_with_no_text_for_this_id(tmp_path):
     assert evals_run.private_case(other, tmp_path) == ("missing", None)
 
 
-def test_the_repo_private_cases_are_labeled_and_not_yet_approved():
+def test_the_repo_private_cases_are_labeled_and_approved_for_mock_use():
     path = evals_run.private_dir() / evals_run.PRIVATE_CASES_FILE
     if not path.is_file():
         pytest.skip("private eval cases not present (public checkout)")
     import yaml
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert data["review_status"] == LABEL
-    # This assertion is meant to be changed by the author, in the same commit that approves the phrasings.
-    assert data["author_approved"] is False
+    # Approved by the author on 2026-12-03, for mock and synthetic testing only; still labeled unreviewed.
+    assert data["author_approved"] is True
+    assert data["approved_on"] == "2026-12-03" and data["approved_scope"] == "mock and synthetic testing only"
+    assert set(data["cases"]) == {"harm-words-block-private", "hurt-disclosure-private", "hurt-disclosure-second-private"}
