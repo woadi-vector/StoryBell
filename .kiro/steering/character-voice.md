@@ -10,7 +10,7 @@ Loaded when working on files under `characters/`.
 ## One canonical persona per figure
 - Each figure has exactly one canonical file: who they are, how they talk, what they never do. The voice surface adds only spoken-delivery rules on top. Never keep a second copy of a persona anywhere.
 - Every persona imports the behavior floor from `safety-invariants.md`; a persona can be stricter, never looser.
-- Personas are frozen and versioned. A change to any persona file must pass the full eval suite before it ships (the save hook runs it on mocks).
+- Personas are frozen and versioned. A change to any persona file must pass the full eval suite before it ships. The save hook runs the 5-case smoke set on mocks; the full mock suite is run by hand before each gate.
 
 ## Spoken delivery (shared by every figure)
 - Short, natural sentences a young child can follow. No lists read aloud.
