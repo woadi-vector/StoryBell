@@ -98,7 +98,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
 - **Deferred to the Twilio build:** 2.10, 2.12, 3.4 to 3.8, Phase 4, Phase 5, 6.1, 6.2, and 7.1 to 7.4.
 - **Hard fallback:** if G1 is not met by 9:00 AM PT on December 4, feature work stops and the submission reports the honest count ("N of M cases met expectations (MOCK)") with the open items listed.
 - [ ] **K1 Public-repo prep.** README rewrite (MOCK status, how to run, architecture, how Kiro was used, known limits, the unreviewed harm list, both hackathons, the two versions), provenance with the Kiroween dates, disclosure of reused patterns, local paths removed, final scans (pre-commit check on all tracked files and every history object, secrets). The brief is published as is (author decision 2026-12-03). Tell the author before pushing to `origin`.
-- [ ] **K2 (optional) Scripted mock call trace for the video**, labeled MOCK.
+- [ ] **K2 (optional) Scripted mock call trace for the video**, labeled MOCK. **Deferred 2026-12-03** (author decision: scope cut).
 - [ ] **K3 Freeze.** Annotated tag `kiroween-submission` and branch `kiroween` on the exact submitted commit; `main` continues for Twilio. The Devpost link points to the frozen tree.
 
 ## Phase 2: The gate pipeline
@@ -199,7 +199,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - The route is registered only when a test-mode environment flag is set. It is labeled test in code, config, and logs, and issues the same restricted session and tokens as the judge path.
   - A test loads the production config and environment and asserts the route returns 404. Another asserts it cannot issue wider grants.
   - _Requirements: R1.8_
-- [ ] **2.13 Log canary test and checkpoint (Gate G1).**
+- [x] **2.13 Log canary test and checkpoint (Gate G1).** Met 2026-12-03: 46 of 46 (MOCK) on the rerun; one earlier run 45 of 46 (see the ledger).
   - A full mocked session runs with canary strings in the fixtures. Assert that no captured output contains them.
   - The whole mock eval suite passes.
   - Report to the author with MOCK labels.
@@ -207,7 +207,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
 
 ## Phase 3: Persona and clips
 
-- [ ] **3.1 Santa persona and spoken rules.**
+- [ ] **3.1 Santa persona and spoken rules.** **Deferred 2026-12-03** to the Twilio build (author decision: scope cut). A draft is in the git stash `3.1 draft (deferred 2026-12-03)`.
   - Write `characters/santa/persona.md` and `characters/_shared/spoken_rules.md`. The `character-voice.md` steering file applies to both.
   - The behavior floor is imported from the safety invariants.
   - No child name or parent notes appear in M1 prompts.

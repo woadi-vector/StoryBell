@@ -7,9 +7,9 @@ A child talks out loud with Santa, who appears as an animated character on scree
 This is a creative, comforting experience for families. It is not a monitoring, diagnostic, or reporting product.
 
 Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
-The author may also submit it to Kiroween (Frankenstein category). Both hackathons and their judging windows are recorded in `docs/KIRO-USAGE.md`. The `.kiro/` directory, including `.kiro/hook-runs.log`, is committed on purpose.
+Also entered in Kiroween (Frankenstein category). Both hackathons and their judging windows are recorded in `docs/KIRO-USAGE.md`. The `.kiro/` directory, including `.kiro/hook-runs.log`, is committed on purpose.
 
-> **Status (2026-12-02): Phase 1 done, Phase 2 started.** Requirements and design are approved. Phase 1 (mock ConversationRelay and the eval suite) is complete. The gate pipeline is under construction, so the mock eval suite reports 0 of 39 cases met (MOCK), as expected until Phase 2 finishes.
+> **Status (2026-12-03): Kiroween submission, mock only.** Gate G1 (task 2.13): **46 of 46 cases met expectations (MOCK)** on the final by-hand run. One earlier full run the same day reported 45 of 46; see `docs/KIRO-USAGE.md`. No real Twilio call and no billable model call has been made. Done: Phase 1; Phase 2 except 2.10 (usage limiter) and 2.12 (judge access); tasks 3.2 and 3.3. Deferred to the Twilio build: 3.1 (the persona files; the model prompt is still the interim one in `server/persona.py`), 2.10, 2.12, 3.4 to 3.8, Phases 4 to 7, and K2. Task 2.10 must land before any live call.
 >
 > Local setup: Python 3.12, `py -3.12 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Fast suites: `.venv\Scripts\python.exe tests\run_fast.py`. Reference clones are expected at `..\reference\` (read-only, git-ignored).
 
@@ -25,6 +25,15 @@ The smoke set is a quick check that the pipeline is wired. It is not Gate G1, an
 
 Results are labeled MOCK: the Twilio side is a local mock ConversationRelay over real sockets, and the model and screen are scripted. No test is a guarantee of safety.
 
+## Known limits
+- **Mock only.** The Twilio side is a local mock ConversationRelay over real sockets; the model and the Lane 3 screen are scripted. How a real model follows the prompt is untested.
+- **Private lists.** The Lane 1 harm list and the private eval phrasings live in `guardian-private/`, which is git-ignored and never committed. They are labeled unreviewed until someone who works with young children reviews them. A public checkout runs with the committed seed list only, and tests that need the private files skip.
+- **No audio yet.** Clips are placeholder URLs until synthesis is authorized (task 3.7).
+- **No usage limiter yet** (task 2.10), so the deployed app must not take live calls.
+- Nothing here is a monitoring, diagnostic, or reporting system, and no test is a guarantee of safety.
+## Versions
+- **Kiroween:** the annotated tag `kiroween-submission` and the branch `kiroween`, on the same commit, frozen by the author. The Devpost link points there.
+- **Twilio build:** `main` continues from that commit.
 ## Provenance
 
 - **The brief was prepared outside Kiro, after the entry period opened.**
@@ -41,7 +50,7 @@ Results are labeled MOCK: the Twilio side is a local mock ConversationRelay over
 | `docs/KIRO-USAGE.md` | 2026-12-01 09:57:12 |
 
   - These times show when each copy was placed in this workspace, not when it was written. The preparation time comes from the author.
-  - Kiro has not edited the brief or the reuse map's public content, and has changed the steering files only once: on December 1, 2026, at the author's direction, the title line of `safety-invariants.md` was changed for the product name Storybell. Before that, all five files showed a modified time of 14:16:28 PT on December 1. That is before Kiro's first file in this workspace (`requirements.md`, created 14:24:20 PT). The likely cause is the OneDrive sync this folder was in at the time, but that is unverified. On December 2, 2026, the author moved the workspace out of OneDrive to `C:\Users\jason\dev\holiday-figure-chat-kiro`, and the read-only reference clones to `C:\Users\jason\dev\reference`. The file times in the table above are from before the move.
+  - Kiro has not edited the brief or the reuse map's public content, and has changed the steering files only once: on December 1, 2026, at the author's direction, the title line of `safety-invariants.md` was changed for the product name Storybell. Before that, all five files showed a modified time of 14:16:28 PT on December 1. That is before Kiro's first file in this workspace (`requirements.md`, created 14:24:20 PT). The likely cause is the OneDrive sync this folder was in at the time, but that is unverified. On December 2, 2026, the author moved the workspace out of OneDrive to a local folder outside OneDrive, with the read-only reference clones beside it. The file times in the table above are from before the move.
 - **Reuse map redacted.** `docs/REUSE-MAP.md` is committed with the private project's name and file paths replaced on December 1, 2026, at the author's direction. A dated note at its top says so, and the original is kept privately. The brief is committed unchanged.
 - **The architecture in the brief is superseded.** The brief proposes LiveKit and a separate speech-to-text adapter. The author moved the project to Twilio ConversationRelay on December 1, 2026. The brief is kept unchanged as a historical record, and `.kiro/specs/live-conversation/requirements.md` (draft 4) is the current statement.
 - **Planning in Kiro.** Requirements and design were drafted in Kiro IDE, in `.kiro/specs/live-conversation/`, with the author's answers and review decisions recorded in those files. What Kiro was used for, with evidence, is in `docs/KIRO-USAGE.md`.
