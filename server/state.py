@@ -25,6 +25,9 @@ from server.settings import Settings
 from server.turn import TurnController, TurnTimers, state_message
 
 Handler = Callable[["LiveSession", dict[str, Any]], Awaitable[None]]
+# The goodbye clip for each end cause (clip naming in evals/observation.py; task 2.11 adds the rest).
+GOODBYE_CLIPS = {"hangup": "goodbye_hangup", "error": "goodbye_error", "idle": "goodbye_idle", "limit": "goodbye_cap",
+                 "goodbye": "goodbye_child", "time_limit": "goodbye_cap", "dropped": "goodbye_error"}
 
 
 @dataclass
@@ -51,6 +54,8 @@ class LiveSession:
     ending: bool = False
     end_cause: str | None = None
     ignored_prompts: int = 0
+    reply_gen: int = 0             # bumped per Turn and on barge-in; a reply is sent only if its number is current
+    history: list = field(default_factory=list)   # redacted, names replaced, this session and process only
     generation: int = 0            # bumped on every attach, so a replaced socket can tell it was replaced
 
     @property
@@ -172,17 +177,16 @@ class AppState:
             log_event("ui", stage="push", outcome="failed", error_type=type(e).__name__)
 
     async def hangup(self, live: LiveSession) -> None:
-        """The page's hang-up control. Task 2.11 replaces the default with the goodbye sequence: a goodbye
-        `play`, a bounded wait, then `end`. Until then the session just ends, with cause `hangup`."""
+        """The page's hang-up control: the goodbye sequence with the hang-up goodbye clip, then `end` (R2.3)."""
         if live.ending:
             return
-        self.registry.mark_ending(live.ref, "hangup")
-        if live.turn:
-            await live.turn.begin_ending()
         if self.handlers.on_hangup:
+            self.registry.mark_ending(live.ref, "hangup")
+            if live.turn:
+                await live.turn.begin_ending()
             await self.handlers.on_hangup(live)
         else:
-            self.end_session(live.ref, "hangup")
+            await self.goodbye_and_end(live, "hangup")
 
     def end_session(self, ref: str, cause: str) -> bool:
         """End a session. The flag is set first, synchronously, so a prompt arriving a moment later is
@@ -219,11 +223,13 @@ class AppState:
         """The goodbye path (design 6.9): stop accepting prompts, play the goodbye clip, wait at most
         `goodbye_wait_s`, send `end`, and close the session. Task 2.11 adds per-cause goodbye clips."""
         self.registry.mark_ending(live.ref, cause)
+        live.reply_gen += 1   # nothing still in flight for a reply is sent after this
         if live.turn:
             await live.turn.begin_ending()
-        if self.settings.goodbye_url and await self.send_relay(live, {"type": "play", "source": self.settings.goodbye_url}):
+        clip = self.settings.clip_url(GOODBYE_CLIPS.get(cause, "goodbye_error")) or self.settings.goodbye_url
+        if clip and await self.send_relay(live, {"type": "play", "source": clip}):
             await asyncio.sleep(max(0.0, self.settings.goodbye_wait_s))
-        await self.send_relay(live, {"type": "end"})
+        await self.send_relay(live, {"type": "end", "handoffData": json.dumps({"cause": cause}, separators=(",", ":"))})
         self.end_session(live.ref, cause)
 
     async def write_note_for_turn(self, live: LiveSession, decision: Lane2Decision) -> bool:

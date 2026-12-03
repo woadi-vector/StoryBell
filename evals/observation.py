@@ -69,7 +69,9 @@ class Observation:
         return [r["lane1"] for r in self.log_records if r.get("event") == "turn_gates" and "lane1" in r]
 
     def notes(self) -> list[str]:
-        return [r["label"] if "label" in r else "?" for r in self.log_records
+        """Labels of the notes written. The server logs an enum `note_category`; older fixtures carry `label`."""
+        labels = {"sadness_or_worry": "sadness or worry", "safety": "safety"}
+        return [r["label"] if "label" in r else labels.get(r.get("note_category"), "?") for r in self.log_records
                 if r.get("event") == "note_written"]
 
     def end_cause(self) -> str | None:

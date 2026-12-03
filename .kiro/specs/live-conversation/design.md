@@ -200,6 +200,15 @@ The smoke set is a quick check that the pipeline is wired. It is not Gate G1, an
 - **"Capped at the reply-length limit" (Kiro's reading):** the adapter states the limit to the provider (`length_rule()`), and never truncates, because a reply cut off mid-word sounds broken to a child. An over-length reply fails Lane 3's `length` check and is regenerated once or replaced by a safe clip.
 - **Providers:** only the mock exists until task 3.4. `MODEL_PROVIDER` must be `mock`; any other value is refused at startup. A live-configured server also refuses to start if the model or the Lane 3 screen is a mock, so a real call can never be answered by a script or screened only by a stub.
 
+### Task 2.9 notes (2026-12-03)
+- `server/pipeline.py` holds the one fixed order: redaction, Lane 1 (and the Lane 2 list on allowed input), first names to `[child]` (R5.7), the model, Lane 3, send. A blocked Turn plays the redirect clip and writes only Lane 1's note decision; no model or screen sees it. `tests/isolation/test_turn_order.py` wraps every stage with recorders and asserts the exact sequence for allowed, harm-blocked, general-blocked, failing-model, and twice-failing-Lane-3 Turns, and a grep test keeps model and screen calls in the pipeline only.
+- **Recovery vs. safe clip:** if no attempt produced a reply (model failure or timeout), Santa plays a recovery clip ("say that again"); if a reply existed but failed Lane 3 or could not be screened, a safe clip.
+- **Barge-in:** each Turn takes a reply number; a speech `interrupt`, a tap while speaking, or the start of ending bumps it, so anything still in flight for that reply is never sent. A tap also plays the 150 ms silence clip to preempt Santa (P12). Speaker events (`info`/`agentSpeaking`, shape assumed until C7) drive `speaking` and `idle`. The page also gets `idle` when a call becomes live.
+- **Context:** the last few exchanges are kept in memory for the session, redacted and with names replaced, never stored. If Santa could not answer, the child's words are dropped from the context.
+- **Interim persona:** `server/persona.py` carries the behavior floor, the `[child]` rule, the real-mode rule, the length rule, and the JSON format, until task 3.1 replaces it with the reviewed persona files.
+- **Found while building (fixed):** a first name followed by an apostrophe ("Mia's") was not replaced before the model, and Lane 3's name and echo checks also let possessives through, because they reused Lane 1's whole-word pattern, which treats an apostrophe as part of the word. Both now match possessives, with tests.
+- **Contract fixes for the eval observation:** the note store also logs `note_written` with an enum `note_category`, and `end` carries `handoffData` `{"cause": "<enum>"}`; the send guard allows nothing else in `handoffData`.
+
 ### Access token (R1.1)
 
 `mint_voice_token(identity)` takes no grant arguments and issues `VoiceGrant(outgoing_application_sid=TWIML_APP_SID, incoming_allow=False)` with TTL `voice_token_ttl_s`. A decode test checks the grant, the TTL, and the identity shape.

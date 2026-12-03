@@ -12,7 +12,7 @@ import pytest
 
 from server.guardian.lane2 import Lane2Decision
 from server.notes import NoteStoreError
-from tests.isolation.test_twilio_endpoints import GOODBYE, Env, run, running, wait_for
+from tests.isolation.test_twilio_endpoints import Env, run, running, wait_for
 
 TOKEN = "alert-token-for-tests-only"
 SAFETY = Lane2Decision("safety", "list")
@@ -59,7 +59,9 @@ def test_both_writes_fail_goodbye_end_session_ended_and_alert():
         ok = await asyncio.to_thread(on_server_loop, env, s.ref, lambda live: env.state.write_note_for_turn(live, SAFETY))
         assert ok is False and notes.attempts == 2                          # retried once, then gave up
         got = await relay.drain(quiet=0.5)
-        assert [m["type"] for m in got] == ["play", "end"] and got[0]["source"] == GOODBYE
+        assert [m["type"] for m in got] == ["play", "end"]
+        assert got[0]["source"].endswith("/goodbye_error__1.mp3")                 # the goodbye for this cause (2.9)
+        assert json.loads(got[1]["handoffData"]) == {"cause": "error"}
         rec = env.store.get(s.ref)
         assert (rec.state, rec.end_cause) == ("ended", "error")
         r = await alertz(env)

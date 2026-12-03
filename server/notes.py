@@ -176,6 +176,7 @@ class NoteStore:
         rows = self._exec("INSERT INTO notes(created_at, expires_at, category, text) VALUES(?,?,?,?) RETURNING id",
                           (now, now + self.retention_s, category, text))
         log_event("note", stage="write", outcome=category, note_written=True)
+        log_event("note_written", note_category=category)   # the eval observation's contract (task 1.7)
         return Note(rows[0][0], now, now + self.retention_s, category, text)
 
     def write_for(self, decision: Lane2Decision) -> Note | None:

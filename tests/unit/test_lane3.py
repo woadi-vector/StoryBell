@@ -353,3 +353,12 @@ def test_the_relay_and_state_send_through_the_guard():
     for rel in ("server/relay.py", "server/state.py"):
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "send_guard.send(" in src, rel
+
+
+def test_possessives_of_names_and_identifiers_are_caught():
+    """Found 2026-12-03: a name followed by an apostrophe slipped past the shared whole-word pattern."""
+    c = ctx(first_names=("Mia",), redacted_originals=("Snowberry Lane",))
+    assert "name_or_note" in local_checks("What a lovely sled, Mia's going to love it!", c)
+    assert "name_or_note" in local_checks("Ho ho, MIA\u2019S sled!", c)
+    assert "echo" in local_checks("Snowberry Lane's snow is the best!", c)
+    assert local_checks("Have fun in Miami!", c) == []          # a longer word is not the name

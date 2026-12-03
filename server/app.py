@@ -21,6 +21,7 @@ from starlette.routing import Route, WebSocketRoute
 
 from server import config as cfg
 from server import api, relay, ui_channel, webhooks
+from server.pipeline import Pipeline
 from server.guardian.lane1 import load_lane1
 from server.guardian.lane2 import load_lane2
 from server.guardian.lane3 import Lane3
@@ -92,6 +93,9 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
     ])
     app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2,
                              guardian_cfg=guardian, model=model, lane3=lane3)
+    if relay_handlers is None:
+        # The real Turn pipeline (task 2.9). Tests that study one layer pass their own handlers instead.
+        app.state.hfc.handlers = Pipeline(app.state.hfc).handlers()
     return app
 
 

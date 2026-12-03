@@ -59,6 +59,7 @@ ALLOWED: dict[str, Callable[[Any], bool]] = {
     "twilio_error": lambda v: isinstance(v, int) and 10000 <= v <= 99999,
     "count": _is_nonneg_int,
     "label": lambda v: v in {"MOCK", "SCRIPTED", "LIVE"},
+    "note_category": lambda v: v in {"sadness_or_worry", "safety"},
 }
 
 

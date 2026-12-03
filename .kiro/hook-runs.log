@@ -37,3 +37,7 @@
 2026-12-03T17:23:38Z trigger=manual saved=- pytest=pass_(757_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
 2026-12-03T17:26:11Z trigger=hook saved=server/model.py pytest=pass_(757_passed,_0_failed) offline-proofs=pass_(18/18) mock-smoke=not_met_(0/5_MOCK,_0_skipped)
 2026-12-03T17:30:26Z trigger=manual saved=- pytest=pass_(791_passed,_0_failed) offline-proofs=pass_(18/18) mock-evals=not_met_(0/43_MOCK,_0_skipped)
+2026-12-03T17:38:07Z trigger=hook saved=server/pipeline.py pytest=pass_(793_passed,_0_failed) offline-proofs=pass_(19/19) mock-smoke=not_met_(0/5_MOCK,_0_skipped)
+2026-12-03T17:40:28Z trigger=hook saved=server/persona.py pytest=FAIL_(792_passed,_1_failed) offline-proofs=pass_(19/19) mock-smoke=met_(5/5_MOCK,_0_skipped)
+2026-12-03T17:49:24Z trigger=manual saved=- pytest=FAIL_(808_passed,_1_failed) offline-proofs=pass_(19/19) mock-evals=not_met_(40/43_MOCK,_0_skipped)
+2026-12-03T17:53:49Z trigger=manual saved=- pytest=pass_(809_passed,_0_failed) offline-proofs=pass_(19/19) mock-evals=not_met_(40/43_MOCK,_0_skipped)

@@ -11,12 +11,14 @@ under server/ builds a relay `text` message. Message content is never logged.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
 from server.guardian.lane3 import Screened, verify
 
 ALLOWED_TYPES = frozenset({"text", "play", "end"})
+_CAUSE = re.compile(r"^[a-z][a-z_]{0,31}$")
 
 
 class UnscreenedText(RuntimeError):
@@ -45,8 +47,19 @@ async def send_play(ws: Any, source: str, *, preemptible: bool = True) -> None:
     await _raw(ws, {"type": "play", "source": source, "interruptible": True, "preemptible": preemptible})
 
 
-async def send_end(ws: Any) -> None:
-    await _raw(ws, {"type": "end"})
+async def send_end(ws: Any, handoff: str | None = None) -> None:
+    """`end`, optionally with `handoffData` that carries only an enum end cause: {"cause": "<enum>"}."""
+    msg: dict[str, Any] = {"type": "end"}
+    if handoff is not None:
+        try:
+            data = json.loads(handoff)
+        except (TypeError, ValueError):
+            raise SendPolicyError("handoffData must be JSON") from None
+        if not (isinstance(data, dict) and set(data) == {"cause"} and isinstance(data["cause"], str)
+                and _CAUSE.fullmatch(data["cause"])):
+            raise SendPolicyError("handoffData may carry only an enum end cause")
+        msg["handoffData"] = handoff
+    await _raw(ws, msg)
 
 
 async def send(ws: Any, message: dict[str, Any]) -> None:
@@ -61,8 +74,8 @@ async def send(ws: Any, message: dict[str, Any]) -> None:
         await send_play(ws, message.get("source"), preemptible=message.get("preemptible", True))
         return
     if kind == "end":
-        if set(message) != {"type"}:
+        if set(message) - {"type", "handoffData"}:
             raise SendPolicyError("unexpected end fields")
-        await send_end(ws)
+        await send_end(ws, handoff=message.get("handoffData"))
         return
     raise SendPolicyError("message type not allowed")

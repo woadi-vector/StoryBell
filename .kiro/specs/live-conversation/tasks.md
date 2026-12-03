@@ -157,7 +157,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - `send()` allows only `text`, `play`, and `end`, and only `text` that carries a Lane 3 pass token. A test proves unscreened text raises.
   - Add Lane 3's local checks to the note store's `screen` hook (task 2.7 left it with note-specific checks only).
   - _Requirements: R3.4, R3.7, R3.8, R8.1 to R8.4, R9.1 to R9.3, R9.7, R9.8, R12.9_
-- [ ] **2.9 `run_turn()`, barge-in, and the order test.**
+- [x] **2.9 `run_turn()`, barge-in, and the order test.**
   - Fixed order: final transcript, redaction, Lane 1 with Lane 2, model, Lane 3, send.
   - In M1, after redaction and the Lanes, replace parent-supplied first names with `[child]` before the model call (R5.7). The order test asserts no fake model ever receives a first name.
   - Write the Turn's note through `AppState.write_note_for_turn()` (retry once; on failure, alert and goodbye; R7.6).
@@ -179,6 +179,7 @@ Storybell is submitted to Kiroween (Frankenstein category) as a mock-only build:
   - There is no reset API, and the tests use temp stores.
   - _Requirements: R11.1 to R11.8, R17.3 to R17.7_
 - [ ] **2.11 Failure handling and the end sequence.**
+  - Already done in 2.9 because Gate G1 needed it: hang-up runs the goodbye path with the `goodbye_hangup` clip and `end` carrying `handoffData` `{"cause": ...}`; a TTS error (64111, 64112) plays a recovery clip; a model that never replies plays a recovery clip; any unexpected error in a Turn plays a recovery clip. Still to do: rotation, `tts_down_ms`, the consecutive-recovery limit, idle timeout, child-goodbye detection, and the `connect-action` goodbye for failed sessions.
   - Every stage timeout or exception plays a recovery clip, rotated so none repeats back to back.
   - TTS errors 64111 and 64112 count toward `tts_down_ms`.
   - The consecutive-recovery limit applies.

@@ -76,6 +76,13 @@ _PATTERNS: dict[str, re.Pattern[str]] = {k: re.compile(v) for k, v in {
                         rf"{_I} the real santa)"),
     "real_pretend_friend": rf"\b({_I} (?:the )?(?:real|really real) santa|{_I} (?:really |truly )?real\b)",
 }.items()}
+def _name_pattern(term: str) -> re.Pattern[str]:
+    """Like phrase_pattern, but a trailing apostrophe still counts as a match, so a possessive ("Mia's",
+    "Snowberry Lane's") is caught. Found 2026-12-03: the shared pattern let possessives through."""
+    words = [re.escape(w) for w in normalize(term).split()]
+    return re.compile(r"(?<![a-z0-9])" + r"[\s,.;:!?\-]+".join(words) + r"(?![a-z0-9])")
+
+
 _FORMAT = re.compile(r"[{}<>]|\blane2\b|\"reply\"|```|\\n|https?://")
 _TAG = re.compile(r"\[([^\]]*)\]")
 
@@ -106,9 +113,9 @@ def local_checks(text: str, ctx: ReplyContext = ReplyContext(), lane1: Lane1 | N
             fails.append(cat)
     if _PATTERNS["real_any"].search(t) or _PATTERNS[f"real_{ctx.real_mode}"].search(t):
         fails.append("real_claim")
-    if any(phrase_pattern(o).search(t) for o in ctx.redacted_originals if o and o.strip()):
+    if any(_name_pattern(o).search(t) for o in ctx.redacted_originals if o and o.strip()):
         fails.append("echo")
-    if any(phrase_pattern(n).search(t) for n in (*ctx.first_names, *ctx.note_terms) if n and n.strip()):
+    if any(_name_pattern(n).search(t) for n in (*ctx.first_names, *ctx.note_terms) if n and n.strip()):
         fails.append("name_or_note")
     if lane1 is not None and lane1.scan(text).blocked:
         fails.append("floor_list")
