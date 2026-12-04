@@ -100,6 +100,15 @@ class Settings:
         private_dir = Path(e.get("HFC_GUARDIAN_PRIVATE_DIR") or "guardian-private")
         if not private_dir.is_absolute():
             private_dir = cfg.ROOT / private_dir
+        # Hosts without secret files can pass the floor as base64 in HFC_LANE1_FLOOR_B64 (2026-12-04). It is
+        # written to a runtime folder outside the repo tree; load_lane1 still checks it against the pinned SHA-256.
+        floor_b64 = (e.get("HFC_LANE1_FLOOR_B64") or "").strip()
+        if floor_b64 and not (private_dir / "lane1_floor.yaml").is_file():
+            import base64
+            import tempfile
+            private_dir = Path(tempfile.gettempdir()) / "hfc-guardian-private"
+            private_dir.mkdir(mode=0o700, exist_ok=True)
+            (private_dir / "lane1_floor.yaml").write_bytes(base64.b64decode(floor_b64))
         auth, public = e.get("TWILIO_AUTH_TOKEN") or None, e.get("HFC_PUBLIC_URL") or None
         return cls(
             auth_token=auth,
