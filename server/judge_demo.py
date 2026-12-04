@@ -93,7 +93,12 @@ async def kiroween_session(request: Request) -> Response:
     try:
         s = st.store().issue("judge_kiroween", ttl_s=st.settings.session_issue_ttl_s)
         voice_token = mint_voice_token(s.identity)
-    except (SessionStoreError, TokenError) as e:
+    except TokenError as e:
+        # The message names missing variables only, never a value (server/tokens.py).
+        log_event("session_issue", path="judge_kiroween", outcome="token_error", error_type=type(e).__name__)
+        print(f"judge_kiroween: {e}", flush=True)
+        return Response(status_code=503)
+    except SessionStoreError as e:
         log_event("session_issue", path="judge_kiroween", outcome="error", error_type=type(e).__name__)
         return Response(status_code=503)
     _issued.append(now)

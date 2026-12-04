@@ -94,6 +94,9 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
         raise ModelConfigError("a live server needs a real model and screen provider (chosen in task 3.4)")
     @contextlib.asynccontextmanager
     async def lifespan(app_: Starlette):
+        if test_deps is None:
+            from server import logging as hfc_logging
+            hfc_logging.install()   # content-free JSON events to stdout, so the host's log shows them
         st_ = app_.state.hfc
         if st_.settings.spoken_lines:
             from server import spoken_lines
