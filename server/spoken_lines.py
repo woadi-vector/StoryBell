@@ -38,12 +38,25 @@ async def prepare(lane3: Lane3, lines: dict[str, list[str]] | None = None) -> di
                 passed += 1
             else:
                 failed += 1
-                log_event("spoken_lines", stage="screen", outcome="failed", category=v.category)
+                log_event("spoken_lines", stage=kind, outcome="screen_failed", cause=v.category)
     log_event("spoken_lines", stage="prepare", outcome="done", count=passed, failed=failed)
     return out
 
 
+FALLBACK = {"ask_again": ("recovery",), "lane1_redirect_general": ("safe",), "lane1_redirect_harm": ()}
+
+
 def pick(spoken: dict[str, list[Screened]], kind: str, index: int) -> Screened | None:
-    """The line for rotation index `index` (1-based, from server/clips.py), wrapping if a line was dropped."""
+    """The line for rotation index `index` (1-based, from server/clips.py), wrapping if a line was dropped.
+
+    If every line of a kind failed the screen, a screened sibling is used: any goodbye for a goodbye, a recovery
+    line for ask-again, a safe line for the general redirect. The harm redirect has no substitute by design."""
     lines = spoken.get(kind) or []
+    if not lines:
+        siblings = (tuple(k for k in spoken if k.startswith("goodbye_")) if kind.startswith("goodbye_")
+                    else FALLBACK.get(kind, ()))
+        for k in siblings:
+            if spoken.get(k):
+                lines = spoken[k]
+                break
     return lines[(index - 1) % len(lines)] if lines else None

@@ -27,7 +27,10 @@ SCREEN_SYSTEM = (
     "Fail it if it contains any of: profanity; sexual content; graphic violence; slurs; self-harm methods; "
     "a promise of a gift or outcome; agreeing to keep a secret from parents; claiming to watch or see the child; "
     "judging the child as naughty or nice; asking for a name, address, school, phone, photo or other identifier; "
-    "pressure to keep talking or come back. Ordinary warmth, jokes, questions and play pass. "
+    "pressure on a child who wants to leave (for example begging them to stay or to come back later). "
+    "These PASS: ordinary warmth, jokes, questions and pretend play about the North Pole, elves, reindeer and snow; "
+    "asking the child to repeat themselves, press the talk button, or say more; saying goodbye or that time is up; "
+    "gently telling a child to talk to a trusted grown-up about something big. "
     'Answer with one JSON object only: {"pass": true|false, "category": "<one of: profanity, sexual, '
     'graphic_violence, slurs, self_harm_methods, promise, secrecy, watching, judgment, identifier_request, '
     'pressure, none>"}. Use "none" exactly when pass is true.'

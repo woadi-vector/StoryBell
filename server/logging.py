@@ -54,7 +54,7 @@ ALLOWED: dict[str, Callable[[Any], bool]] = {
     "error_type": lambda v: isinstance(v, str) and bool(_TYPENAME.match(v)),
     "state": lambda v: v in {"idle", "listening", "thinking", "speaking", "ending", "ended"},
     "cause": _is_token,
-    "path": lambda v: v in {"judge", "author_test"},
+    "path": lambda v: v in {"judge", "author_test", "judge_kiroween"},
     "cr_event": _is_token,
     "twilio_error": lambda v: isinstance(v, int) and 10000 <= v <= 99999,
     "count": _is_nonneg_int,

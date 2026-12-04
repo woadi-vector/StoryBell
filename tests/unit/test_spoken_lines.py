@@ -25,3 +25,12 @@ def test_a_line_that_fails_the_screen_is_dropped_and_rotation_wraps():
     assert [s.text for s in spoken["safe"]] == ["Hello there!", "Do you like snow?"]
     assert spoken_lines.pick(spoken, "safe", 3).text == "Hello there!"
     assert spoken_lines.pick(spoken, "missing_kind", 1) is None
+
+
+def test_fallback_siblings_but_never_for_the_harm_redirect():
+    lines = {"goodbye_hangup": ["Bye for now, friend!"], "recovery": ["Say that again?"], "safe": ["Do you like snow?"]}
+    spoken = asyncio.run(spoken_lines.prepare(Lane3(MockScreen(), timeout_s=2.0), lines))
+    assert spoken_lines.pick(spoken, "goodbye_cap", 1).text == "Bye for now, friend!"
+    assert spoken_lines.pick(spoken, "ask_again", 1).text == "Say that again?"
+    assert spoken_lines.pick(spoken, "lane1_redirect_general", 1).text == "Do you like snow?"
+    assert spoken_lines.pick(spoken, "lane1_redirect_harm", 1) is None
