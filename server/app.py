@@ -94,6 +94,10 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
         raise ModelConfigError("a live server needs a real model and screen provider (chosen in task 3.4)")
     @contextlib.asynccontextmanager
     async def lifespan(app_: Starlette):
+        st_ = app_.state.hfc
+        if st_.settings.spoken_lines:
+            from server import spoken_lines
+            st_.spoken = await spoken_lines.prepare(st_.lane3)
         # The hourly note purge (R7.8). Notes are also purged on every write and read.
         task = None
         try:

@@ -127,6 +127,7 @@ class AppState:
     guardian_cfg: dict[str, Any] | None = None
     model: Any = None          # server.model.ModelAdapter
     lane3: Any = None          # server.guardian.lane3.Lane3
+    spoken: dict = field(default_factory=dict)   # kind -> [Screened] when HFC_SPOKEN_LINES (server/spoken_lines.py)
     _store: SessionStore | None = None
     _notes: NoteStore | None = None
     _options: dict[str, dict[str, Any]] = field(default_factory=dict)   # per-session, in memory only
@@ -207,6 +208,13 @@ class AppState:
         """The URL of the next clip of this kind for this session, rotated so none repeats back to back (R10.5)."""
         return self.settings.clip_url(kind, clips.next_index(kind, live.clip_last))
 
+    def line_for(self, live: LiveSession, kind: str):
+        """With HFC_SPOKEN_LINES, the next Lane-3-screened fixed line of this kind (rotated like clips), else None."""
+        if not self.spoken:
+            return None
+        from server import spoken_lines
+        return spoken_lines.pick(self.spoken, kind, clips.next_index(kind, live.clip_last))
+
     async def push_state(self, ref: str, state: str) -> None:
         """Send one enum state to the page, if it is connected. Nothing else ever goes down this channel."""
         ws = self.registry.ui(ref)
@@ -270,8 +278,17 @@ class AppState:
         live.reply_gen += 1   # nothing still in flight for a reply is sent after this
         if live.turn:
             await live.turn.begin_ending()
-        clip = self.settings.clip_url(GOODBYE_CLIPS.get(cause, "goodbye_error")) or self.settings.goodbye_url
-        if clip and await self.send_relay(live, {"type": "play", "source": clip}):
+        kind = GOODBYE_CLIPS.get(cause, "goodbye_error")
+        line = self.line_for(live, kind)
+        clip = self.settings.clip_url(kind) or self.settings.goodbye_url
+        if line is not None and live.ws is not None:
+            try:
+                from server import send_guard
+                await send_guard.send_screened(live.ws, line, preemptible=False)
+                await asyncio.sleep(max(0.0, self.settings.goodbye_wait_s))
+            except Exception as e:
+                log_event("relay", stage="send", outcome="failed", error_type=type(e).__name__)
+        elif clip and await self.send_relay(live, {"type": "play", "source": clip}):
             await asyncio.sleep(max(0.0, self.settings.goodbye_wait_s))
         await self.send_relay(live, {"type": "end", "handoffData": json.dumps({"cause": cause}, separators=(",", ":"))})
         self.end_session(live.ref, cause)

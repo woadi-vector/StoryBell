@@ -71,6 +71,14 @@ class Pipeline:
     async def _play(self, live: LiveSession, kind: str, *, gen: int | None = None) -> bool:
         if gen is not None and gen != live.reply_gen or live.ws is None:
             return False
+        line = self.st.line_for(live, kind) if kind != "silence_150ms" else None
+        if line is not None:
+            try:
+                await send_guard.send_screened(live.ws, line)
+                return True
+            except Exception as e:
+                log_event("turn", stage="send", outcome="failed", error_type=type(e).__name__)
+                return False
         url = self.st.clip_for(live, kind)
         if url is None:
             log_event("turn", stage="send", outcome="no_clip_base")

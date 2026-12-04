@@ -6,7 +6,7 @@ services:
     name: storybell
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python tools/make_clips.py
+    buildCommand: pip install -r requirements.txt
     startCommand: uvicorn server.app:app --host 0.0.0.0 --port $PORT --no-access-log --proxy-headers --forwarded-allow-ips "*"
     healthCheckPath: /healthz
     envVars:
@@ -20,6 +20,8 @@ services:
         value: uDsPstFWFBUXjIBimV7s-v4
       - key: HFC_GREETING
         value: "Ho ho ho! Hello there, it's Santa! Tap the big green button and tell me what's on your mind."
+      - key: HFC_SPOKEN_LINES
+        value: "true"
       - key: HFC_GUARDIAN_PRIVATE_DIR
         value: /etc/secrets
       - key: HFC_DATA_DIR
@@ -37,8 +39,6 @@ services:
       - key: HFC_KIROWEEN_CODE
         sync: false
       - key: MODEL_API_KEY
-        sync: false
-      - key: ELEVENLABS_API_KEY
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false

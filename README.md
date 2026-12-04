@@ -19,7 +19,7 @@ Also entered in Kiroween (Frankenstein category). Both hackathons and their judg
 
 ## Live demo
 
-`render.yaml` deploys the server to Render. The page is served at `/`, Santa's clips at `/clips/`, and judges start a call through `POST /api/kiroween/session` with the access code. Setup needs the Twilio, Anthropic, and ElevenLabs keys as Render environment variables and the private floor as a Render Secret File named `lane1_floor.yaml`; no secret is in the repo.
+`render.yaml` deploys the server to Render. The page is served at `/`, Santa's clips at `/clips/`, and judges start a call through `POST /api/kiroween/session` with the access code. Santa's fixed lines are screened by Lane 3 at startup and spoken through Twilio's ElevenLabs voice (`HFC_SPOKEN_LINES=true`). Setup needs the Twilio and Anthropic keys as Render environment variables and the private floor as a Render Secret File named `lane1_floor.yaml`; no secret is in the repo.
 
 ## Tests and which numbers they produce
 

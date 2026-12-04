@@ -220,12 +220,16 @@ def test_an_unexpected_error_plays_a_recovery_clip(tmp):
 
 
 def test_the_order_is_written_down_in_one_place():
-    """A grep test: only server/pipeline.py calls the model or the Lane 3 screen."""
+    """A grep test: only server/pipeline.py calls the model or the Lane 3 screen in a Turn.
+
+    One named exception (2026-12-04): server/spoken_lines.py screens Santa's fixed lines once at startup, outside
+    any Turn, so they can be spoken. It never calls the model, and it only adds more Lane 3 screening."""
     root = Path(__file__).resolve().parents[2]
     offenders = [p.relative_to(root).as_posix() for p in (root / "server").rglob("*.py")
-                 if p.name not in ("pipeline.py", "model.py", "lane3.py")
+                 if p.name not in ("pipeline.py", "model.py", "lane3.py", "spoken_lines.py")
                  and (".attempt(" in p.read_text(encoding="utf-8") or "lane3.screen(" in p.read_text(encoding="utf-8"))]
     assert offenders == []
+    assert ".attempt(" not in (root / "server" / "spoken_lines.py").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- barge-in (R3.5) and speaker events

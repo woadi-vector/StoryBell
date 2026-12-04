@@ -62,6 +62,7 @@ class Settings:
     consecutive_recovery_limit: int = 3  # timing.app.consecutive_recovery_limit (R10.8)
     tts_down_s: float = 8.0             # timing.app.tts_down_ms (R10.7)
     session_max_s: float = 0.0          # judges.toml session_minutes: a call ends with the cap goodbye (0 = off)
+    spoken_lines: bool = False          # HFC_SPOKEN_LINES: fixed lines spoken via TTS after Lane 3 (server/spoken_lines.py)
 
     @property
     def ready(self) -> bool:
@@ -126,6 +127,7 @@ class Settings:
             consecutive_recovery_limit=int(app["consecutive_recovery_limit"]),
             tts_down_s=float(app["tts_down_ms"]) / 1000.0,
             session_max_s=float(cfg.load().judges["kiroween"]["session_minutes"]) * 60.0,
+            spoken_lines=e.get("HFC_SPOKEN_LINES", "").strip().lower() == "true",
         )
 
     @classmethod
