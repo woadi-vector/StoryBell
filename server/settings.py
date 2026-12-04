@@ -61,6 +61,7 @@ class Settings:
     idle_timeout_s: float = 90.0        # timing.app.idle_timeout_ms: no Turn started (R16.3)
     consecutive_recovery_limit: int = 3  # timing.app.consecutive_recovery_limit (R10.8)
     tts_down_s: float = 8.0             # timing.app.tts_down_ms (R10.7)
+    session_max_s: float = 0.0          # judges.toml session_minutes: a call ends with the cap goodbye (0 = off)
 
     @property
     def ready(self) -> bool:
@@ -124,6 +125,7 @@ class Settings:
             idle_timeout_s=float(app["idle_timeout_ms"]) / 1000.0,
             consecutive_recovery_limit=int(app["consecutive_recovery_limit"]),
             tts_down_s=float(app["tts_down_ms"]) / 1000.0,
+            session_max_s=float(cfg.load().judges["kiroween"]["session_minutes"]) * 60.0,
         )
 
     @classmethod

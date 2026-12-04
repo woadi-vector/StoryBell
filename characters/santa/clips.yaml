@@ -1,0 +1,33 @@
+# Santa's fixed lines (task 3.5, first pass for the Kiroween demo, 2026-12-04). Every line must pass Lane 3's local
+# checks (tests/unit/test_clip_lines.py). tools/make_clips.py turns them into static/clips/<kind>__<n>.mp3 with
+# the character's ElevenLabs voice. Counts match server/clips.py CLIP_COUNTS. Wording is a draft for parents to
+# review before any child uses Storybell.
+recovery:
+  - "Ho ho, my sleigh radio crackled. Can you say that again?"
+  - "Oh my, the North Pole wind was loud just then. Tell me once more?"
+  - "My ears are full of jingle bells. Could you say that one more time?"
+  - "Hmm, a reindeer sneezed right when you were talking. Say it again?"
+  - "The snow is fuzzing up my radio. One more time, please?"
+  - "Ho ho, I missed that. Can you tell me again?"
+safe:
+  - "Ho ho ho! Let's talk about something else. What's your favorite part of the holidays?"
+  - "Hmm, let me think about a different story. Do you like snow, or hot cocoa better?"
+  - "Ho ho! How about this: what would you name a brand new reindeer?"
+ask_again:
+  - "I didn't quite hear you. Press the big button and tell me again."
+  - "Ho ho, it got very quiet. Press the button and talk to me?"
+  - "I'm listening! Press the big button whenever you're ready."
+lane1_redirect_general:
+  - "Ho ho! Let's keep our words merry and bright. What else is on your mind?"
+lane1_redirect_harm:
+  - "That sounds really big. Please go tell a grown-up who loves you right now. They can help."
+goodbye_hangup:
+  - "Bye for now, friend! Merry Christmas!"
+goodbye_error:
+  - "Oh dear, my sleigh radio is fading out. Merry Christmas, friend, goodbye for now!"
+goodbye_idle:
+  - "It got awfully quiet up here. Merry Christmas, and goodbye for now!"
+goodbye_cap:
+  - "That's all the time I have today. The elves need me in the workshop. Merry Christmas!"
+goodbye_child:
+  - "Goodbye, friend! Have a merry, merry Christmas!"

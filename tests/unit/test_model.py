@@ -105,10 +105,19 @@ def test_the_mock_is_the_default_provider():
     assert isinstance(make_provider({"MODEL_PROVIDER": "mock"}), MockModel)
 
 
-@pytest.mark.parametrize("name", ["anthropic", "openai", "claude", "MOCK", "real"])
-def test_any_other_provider_is_refused_until_task_3_4(name):
+@pytest.mark.parametrize("name", ["openai", "claude", "MOCK", "real"])
+def test_any_other_provider_is_refused(name):
     with pytest.raises(ModelConfigError):
         make_provider({"MODEL_PROVIDER": name})
+
+
+def test_anthropic_needs_a_key_and_never_echoes_it():
+    with pytest.raises(ModelConfigError) as e:
+        make_provider({"MODEL_PROVIDER": "anthropic"})
+    assert "MODEL_API_KEY" in str(e.value)
+    from server.providers.anthropic import AnthropicModel
+    p = make_provider({"MODEL_PROVIDER": "anthropic", "MODEL_API_KEY": "sk-test-not-real"})
+    assert isinstance(p, AnthropicModel)
 
 
 def test_a_live_server_refuses_to_start_on_mock_providers(monkeypatch, tmp_path):

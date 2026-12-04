@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Storybell · Talk to Santa</title>
+<meta name="description" content="Storybell: a child talks to Santa by voice, and every reply is screened before he says it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%94%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/web/storybell.css">
+</head>
+<body data-state="start">
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <main class="stage">
+    <header class="title">
+      <h1>Storybell</h1>
+      <p class="subtitle">A call to the North Pole</p>
+    </header>
+
+    <div class="window">
+      <svg id="santa" viewBox="0 0 400 420" role="img" aria-label="Santa">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="55%" r="55%">
+            <stop offset="0%" stop-color="#ffd98a" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#ffd98a" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#c8312b"/><stop offset="100%" stop-color="#8f1f1c"/>
+          </linearGradient>
+          <linearGradient id="hat" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#d93a32"/><stop offset="100%" stop-color="#9c221e"/>
+          </linearGradient>
+          <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#f08a7e" stop-opacity=".85"/><stop offset="100%" stop-color="#f08a7e" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <circle class="halo" cx="200" cy="230" r="190" fill="url(#glow)"/>
+
+        <g id="body" class="bob">
+          <!-- shoulders and coat -->
+          <path d="M60 420 C70 330 130 300 200 300 C270 300 330 330 340 420 Z" fill="url(#coat)"/>
+          <path d="M180 300 L220 300 L214 420 L186 420 Z" fill="#f4efe6"/>
+          <circle cx="200" cy="350" r="5" fill="#2b1d16"/><circle cx="200" cy="385" r="5" fill="#2b1d16"/>
+
+          <g id="head">
+            <!-- face -->
+            <ellipse cx="200" cy="200" rx="78" ry="86" fill="#f6cfb3"/>
+            <ellipse cx="148" cy="222" rx="22" ry="16" fill="url(#cheek)"/>
+            <ellipse cx="252" cy="222" rx="22" ry="16" fill="url(#cheek)"/>
+
+            <!-- beard -->
+            <path d="M118 210 C112 290 150 348 200 352 C250 348 288 290 282 210
+                     C270 238 250 250 234 246 C222 262 178 262 166 246 C150 250 130 238 118 210 Z"
+                  fill="#fbf8f2" stroke="#e7e0d4" stroke-width="2"/>
+            <!-- mouth (scaled by voice loudness) -->
+            <g id="mouth-wrap" transform="translate(200 262)">
+              <ellipse id="mouth" cx="0" cy="0" rx="17" ry="3" fill="#6b2a22"/>
+            </g>
+            <!-- mustache -->
+            <path d="M200 238 C186 226 160 228 146 244 C162 250 184 250 200 242
+                     C216 250 238 250 254 244 C240 228 214 226 200 238 Z" fill="#ffffff" stroke="#e7e0d4" stroke-width="2"/>
+            <!-- nose -->
+            <ellipse cx="200" cy="218" rx="15" ry="13" fill="#eea58f"/>
+
+            <!-- eyes -->
+            <g id="eyes">
+              <g class="eye" transform="translate(170 188)">
+                <ellipse rx="8" ry="9" fill="#2b1d16"/><circle cx="2.5" cy="-3" r="2.4" fill="#fff"/>
+              </g>
+              <g class="eye" transform="translate(230 188)">
+                <ellipse rx="8" ry="9" fill="#2b1d16"/><circle cx="2.5" cy="-3" r="2.4" fill="#fff"/>
+              </g>
+            </g>
+            <!-- hat -->
+            <path d="M122 150 C130 70 210 40 270 70 C300 85 320 120 330 160 C300 130 262 118 232 118 C190 118 150 128 122 150 Z" fill="url(#hat)"/>
+            <circle id="pompom" cx="330" cy="164" r="20" fill="#fbf8f2"/>
+            <rect x="110" y="138" width="180" height="34" rx="17" fill="#fbf8f2"/>
+            <!-- brows -->
+            <path id="brow-l" d="M156 179 C163 171 179 170 187 176" stroke="#cfc6b8" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <path d="M156 179 C163 171 179 170 187 176" stroke="#fbf8f2" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <path id="brow-r" d="M213 176 C221 170 237 171 244 179" stroke="#cfc6b8" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <path d="M213 176 C221 170 237 171 244 179" stroke="#fbf8f2" stroke-width="6" fill="none" stroke-linecap="round"/>
+          </g>
+        </g>
+
+        <!-- thinking snowflakes -->
+        <g id="think" opacity="0">
+          <circle cx="300" cy="96" r="7" fill="#fff"/><circle cx="322" cy="70" r="10" fill="#fff"/><circle cx="350" cy="40" r="14" fill="#fff"/>
+        </g>
+      </svg>
+      <p id="status" class="status" aria-live="polite">Santa is waiting by the phone</p>
+    </div>
+
+    <!-- start card -->
+    <section id="start" class="card">
+      <label for="code">Judges' access code</label>
+      <input id="code" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="from the Devpost testing notes">
+      <button id="call" class="ring">Ring Santa</button>
+      <p class="fine">Calls last up to 5 minutes. Storybell doesn't save what you say.</p>
+      <p id="error" class="error" role="alert"></p>
+    </section>
+
+    <!-- in-call controls -->
+    <section id="controls" class="controls" hidden>
+      <button id="talk" class="talk" disabled aria-pressed="false">
+        <span class="talk-label">Tap to talk</span>
+      </button>
+      <button id="bye" class="bye">Say goodbye</button>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Prototype built for Kiroween 2026. Every reply is screened before Santa says it.
+    <a href="https://github.com/woadi-vector/StoryBell" target="_blank" rel="noopener">How it works</a>
+  </footer>
+
+  <script src="/web/twilio-voice.min.js"></script>
+  <script src="/web/storybell.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+# Render Blueprint for the Storybell demo (Kiroween, 2026-12-04).
+# Secrets are never in this file: every `sync: false` value is typed into the Render dashboard.
+# The private Lane 1 floor is uploaded as a Render Secret File named lane1_floor.yaml (mounted at /etc/secrets).
+services:
+  - type: web
+    name: storybell
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python tools/make_clips.py
+    startCommand: uvicorn server.app:app --host 0.0.0.0 --port $PORT --no-access-log --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: MODEL_PROVIDER
+        value: anthropic
+      - key: MODEL_NAME
+        value: claude-haiku-5-5
+      - key: HFC_VOICE
+        value: uDsPstFWFBUXjIBimV7s-v4
+      - key: HFC_GREETING
+        value: "Ho ho ho! Hello there, it's Santa! Tap the big green button and tell me what's on your mind."
+      - key: HFC_GUARDIAN_PRIVATE_DIR
+        value: /etc/secrets
+      - key: HFC_DATA_DIR
+        value: data
+      - key: HFC_ENABLE_TEST_MINTING
+        value: "false"
+      - key: HFC_UI_TOKEN_SECRET
+        generateValue: true
+      - key: HFC_PUBLIC_URL
+        sync: false
+      - key: HFC_CLIP_BASE
+        sync: false
+      - key: HFC_GOODBYE_URL
+        sync: false
+      - key: HFC_KIROWEEN_CODE
+        sync: false
+      - key: MODEL_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_API_KEY_SID
+        sync: false
+      - key: TWILIO_API_KEY_SECRET
+        sync: false
+      - key: TWILIO_TWIML_APP_SID
+        sync: false

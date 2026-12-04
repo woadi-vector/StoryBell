@@ -12,15 +12,18 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import os
 from typing import Any
 
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.routing import Route, WebSocketRoute
+from starlette.responses import FileResponse
+from starlette.routing import Mount, Route, WebSocketRoute
+from starlette.staticfiles import StaticFiles
 
 from server import config as cfg
-from server import api, relay, ui_channel, webhooks
+from server import api, judge_demo, relay, ui_channel, webhooks
 from server import persona
 from server.pipeline import Pipeline
 from server.guardian.lane1 import load_lane1
@@ -32,6 +35,15 @@ from server.providers.mock_model import MockModel
 from server.providers.mock_screen import MockScreen
 from server.settings import Settings
 from server.state import AppState, RelayHandlers
+
+
+WEB_DIR = cfg.ROOT / "static" / "web"
+CLIPS_DIR = cfg.ROOT / "static" / "clips"
+
+
+async def index(_: Request) -> FileResponse:
+    """The child's page: Santa on screen, one big button (Kiroween demo build)."""
+    return FileResponse(WEB_DIR / "index.html")
 
 
 async def healthz(_: Request) -> JSONResponse:
@@ -70,7 +82,13 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
     # provider until task 3.4, and any other MODEL_PROVIDER is refused here (task 3.3).
     model = ModelAdapter(make_provider(test_model=getattr(test_deps, "model", None)),
                          timeout_s=settings.model_timeout_s, max_reply_chars=settings.max_reply_chars)
-    lane3 = Lane3(getattr(test_deps, "screen", None) or MockScreen(), timeout_s=settings.lane3_timeout_s, lane1=lane1)
+    screen = getattr(test_deps, "screen", None)
+    if screen is None:
+        screen = MockScreen()
+        if test_deps is None and os.environ.get("MODEL_PROVIDER") == "anthropic":
+            from server.providers.anthropic import AnthropicScreen
+            screen = AnthropicScreen()
+    lane3 = Lane3(screen, timeout_s=settings.lane3_timeout_s, lane1=lane1)
     if settings.live and (isinstance(model.provider, MockModel) or isinstance(lane3.provider, MockScreen)):
         # A real call must never be answered by a scripted model or screened only by a stub (task 3.3).
         raise ModelConfigError("a live server needs a real model and screen provider (chosen in task 3.4)")
@@ -95,6 +113,10 @@ def create_app(test_deps: Any | None = None, *, relay_handlers: RelayHandlers | 
         *api.routes(),   # POST /api/test/session exists only when HFC_ENABLE_TEST_MINTING is "true" (task 2.12a)
         WebSocketRoute("/relay", relay.relay_endpoint),
         WebSocketRoute("/ui", ui_channel.ui_endpoint),
+        *judge_demo.routes,
+        Route("/", index),
+        Mount("/web", app=StaticFiles(directory=str(WEB_DIR), check_dir=False), name="web"),
+        Mount("/clips", app=StaticFiles(directory=str(CLIPS_DIR), check_dir=False), name="clips"),
     ])
     app.state.hfc = AppState(settings=settings, handlers=relay_handlers or RelayHandlers(), lane1=lane1, lane2=lane2,
                              guardian_cfg=guardian, model=model, lane3=lane3)

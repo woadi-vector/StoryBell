@@ -29,7 +29,7 @@ from server.guardian.lane3 import Attempt
 from server.logging import log_event
 from server.providers.mock_model import MockModel
 
-PROVIDERS = ("mock",)
+PROVIDERS = ("mock", "anthropic")   # anthropic chosen by the author 2026-12-04 (Kiroween demo)
 
 
 class ModelConfigError(ValueError):
@@ -83,5 +83,11 @@ def make_provider(env: Mapping[str, str] | None = None, *, test_model: Any = Non
         return test_model
     name = (env if env is not None else os.environ).get("MODEL_PROVIDER", "mock") or "mock"
     if name not in PROVIDERS:
-        raise ModelConfigError("MODEL_PROVIDER must be 'mock' until the model comparison (task 3.4) picks a provider")
+        raise ModelConfigError("MODEL_PROVIDER must be 'mock' or 'anthropic'")
+    if name == "anthropic":
+        from server.providers.anthropic import AnthropicConfigError, AnthropicModel
+        try:
+            return AnthropicModel(env)
+        except AnthropicConfigError as e:
+            raise ModelConfigError(str(e)) from None
     return MockModel()

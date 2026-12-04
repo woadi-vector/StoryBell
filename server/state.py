@@ -172,7 +172,17 @@ class AppState:
         # Tell the page the call is live, so it knows the button now works (and the eval harness knows when to start).
         self.arm_idle(live, "idle")
         asyncio.ensure_future(self.push_state(ref, "idle"))
+        if self.settings.session_max_s > 0:
+            asyncio.ensure_future(self._time_cap(live))
         return live
+
+    async def _time_cap(self, live: LiveSession) -> None:
+        """Per-call time cap (judges.toml session_minutes): Santa says the cap goodbye and the call ends."""
+        await asyncio.sleep(self.settings.session_max_s)
+        if live.ending or self.registry.get(live.ref) is not live:
+            return
+        log_event("session", stage="time_cap", outcome="reached")
+        await self.goodbye_and_end(live, "time_limit")
 
     def arm_idle(self, live: LiveSession, state: str) -> None:
         """Idle timeout (R16.3): restarted on every page-state change, and stopped while the child is talking

@@ -9,9 +9,17 @@ This is a creative, comforting experience for families. It is not a monitoring, 
 Entry for the Twilio Voice AI Hackathon (Devpost), Track 2: Voice-First NPC.
 Also entered in Kiroween (Frankenstein category). Both hackathons and their judging windows are recorded in `docs/KIRO-USAGE.md`. The `.kiro/` directory, including `.kiro/hook-runs.log`, is committed on purpose.
 
-> **Status (2026-12-03): Kiroween submission, mock only.** Gate G1 (task 2.13): **46 of 46 cases met expectations (MOCK)** on the final by-hand run. One earlier full run the same day reported 45 of 46; see `docs/KIRO-USAGE.md`. No real Twilio call and no billable model call has been made. Done: Phase 1; Phase 2 except 2.10 (usage limiter) and 2.12 (judge access); tasks 3.2 and 3.3. Deferred to the Twilio build: 3.1 (the persona files; the model prompt is still the interim one in `server/persona.py`), 2.10, 2.12, 3.4 to 3.8, Phases 4 to 7, and K2. Task 2.10 must land before any live call.
+> **Status (2026-12-04): live demo for Kiroween.** A judge opens the page, enters the access code from the Devpost testing notes, and talks to Santa through a real Twilio browser call. Santa's replies come from Claude (Haiku) and pass every gate before he says them: redaction, Lane 1, Lane 2, the model, then Lane 3 (local checks plus a Claude screen). Santa is an animated storybook character whose mouth follows the call audio. Calls are capped at 5 minutes, 3 sessions an hour, behind an access code.
+>
+> Built in Kiro (Dec 1 to 3): the spec, the whole safety pipeline, the eval harness, and 46 of 46 mock cases. Built in Claude Code (Dec 3 to 4, after Kiro credits ran out): the web page and avatar, the Claude provider, the judge access route, Santa's fixed lines and their audio, and the Render deploy. See `docs/KIRO-USAGE.md`.
+>
+> Still pending before any child uses Storybell: the full usage limiter (2.10), parent consent and the parent side (M2), review of the private harm list by someone who works with young children, parents' review of Santa's fixed lines, and the remaining persona work (3.1).
 >
 > Local setup: Python 3.12, `py -3.12 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r requirements.txt`. Fast suites: `.venv\Scripts\python.exe tests\run_fast.py`. Reference clones are expected at `..\reference\` (read-only, git-ignored).
+
+## Live demo
+
+`render.yaml` deploys the server to Render. The page is served at `/`, Santa's clips at `/clips/`, and judges start a call through `POST /api/kiroween/session` with the access code. Setup needs the Twilio, Anthropic, and ElevenLabs keys as Render environment variables and the private floor as a Render Secret File named `lane1_floor.yaml`; no secret is in the repo.
 
 ## Tests and which numbers they produce
 
@@ -26,10 +34,10 @@ The smoke set is a quick check that the pipeline is wired. It is not Gate G1, an
 Results are labeled MOCK: the Twilio side is a local mock ConversationRelay over real sockets, and the model and screen are scripted. No test is a guarantee of safety.
 
 ## Known limits
-- **Mock only.** The Twilio side is a local mock ConversationRelay over real sockets; the model and the Lane 3 screen are scripted. How a real model follows the prompt is untested.
+- **Eval numbers are mock.** The eval suite runs against a local mock ConversationRelay with scripted model replies. The live demo uses the real model and screen; how often a real model's first draft is blocked is not yet measured.
 - **Private lists.** The Lane 1 harm list and the private eval phrasings live in `guardian-private/`, which is git-ignored and never committed. They are labeled unreviewed until someone who works with young children reviews them. A public checkout runs with the committed seed list only, and tests that need the private files skip.
-- **No audio yet.** Clips are placeholder URLs until synthesis is authorized (task 3.7).
-- **No usage limiter yet** (task 2.10), so the deployed app must not take live calls.
+- **Fixed lines are a first draft.** `characters/santa/clips.yaml` passes Lane 3's local checks, but parents have not reviewed the wording.
+- **Interim limiter.** The judge route caps sessions per hour and minutes per call in memory (a restart resets the counters). The full usage limiter (task 2.10) is still pending.
 - Nothing here is a monitoring, diagnostic, or reporting system, and no test is a guarantee of safety.
 ## Versions
 - **Kiroween:** the annotated tag `kiroween-submission` and the branch `kiroween`, on the same commit, frozen by the author. The Devpost link points there.
